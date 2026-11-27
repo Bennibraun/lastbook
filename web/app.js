@@ -1225,6 +1225,7 @@ async function searchPage(q, kind) {
   $('#searchQF').addEventListener('submit', e => { e.preventDefault(); input.blur(); go(input.value.trim(), true) });
   let tmr;
   input.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => go(input.value.trim(), false), 350) });
+  leaving = () => clearTimeout(tmr);   // a search still waiting for the person to stop typing belongs to this page
   // as-you-type: update results and the address; a new search is one new history entry, not one per keystroke
   let fresh = true;   // the next change starts a new entry
   function go(nq, commit) {

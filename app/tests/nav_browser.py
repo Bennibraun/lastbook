@@ -3,6 +3,7 @@
 A browser opens at most six connections to one server. A page that is gone but still holds them makes the next page wait,
 with nothing on screen to say why. Run: python3 -B app/tests/nav_browser.py (see ux_harness.py).
 """
+import re
 import time
 
 import ux_harness
@@ -67,6 +68,25 @@ class LeftPages(ux_harness.LibraryTest):
             page.keyboard.press('ArrowRight')
             page.wait_for_timeout(100)
             self.assertEqual(page.evaluate('location.hash'), '#/guides', f'ArrowRight from {start} turned a page of the manual')
+
+
+    def test_typing_in_search_then_leaving_stays_left(self):
+        page = self.open('#/search')
+        page.fill('#searchQ', 'burn')
+        page.click('.side [data-nav=guides]')
+        expect(page.locator('main h1')).to_have_text(GUIDES)
+        page.wait_for_timeout(1000)   # longer than the pause before an as-you-type search
+        self.assertEqual(page.evaluate('location.hash'), '#/guides')
+        expect(page.locator('main h1')).to_have_text(GUIDES)
+
+    def test_typing_in_search_then_choosing_a_kind_keeps_the_kind(self):
+        page = self.open('#/search?q=water')
+        expect(page.locator('#kinds [data-kind=video]')).to_have_attribute('href', '#/search?q=water&kind=video')
+        page.fill('#searchQ', 'burn')
+        page.click('#kinds [data-kind=video]')
+        expect(page.locator('#kinds [data-kind=video]')).to_have_class(re.compile(r'\bon\b'))
+        page.wait_for_timeout(1000)   # longer than the pause before an as-you-type search
+        self.assertEqual(page.evaluate('location.hash'), '#/search?q=water&kind=video')
 
 
 if __name__ == '__main__':
