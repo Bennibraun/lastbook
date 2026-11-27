@@ -39,5 +39,28 @@ class Results(ux_harness.LibraryTest):
         expect(page.locator('#sres .empty')).to_contain_text('No results for “zzqxv”')
 
 
+class Toolbar(ux_harness.LibraryTest):
+    def test_typing_in_the_toolbar_survives_a_page_finishing(self):
+        page = self.open('#/guides')
+        self.delay(page, '**/api/videos', 2.5)
+        self.addCleanup(page.unroute_all, behavior='ignoreErrors')   # a request still held when the test ends
+        page.click('.side a[data-nav=videos]')
+        page.click('#topQ')
+        page.keyboard.type('bleeding')
+        expect(page.locator('#vrows .loading')).to_have_count(0, timeout=8000)
+        page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')   # the route ends after the page renders
+        expect(page.locator('#topQ')).to_have_value('bleeding')
+        expect(page.locator('#topQ')).to_be_focused()
+
+    def test_a_search_from_the_toolbar_opens_the_results(self):
+        page = self.open('#/guides')
+        page.click('#topQ')
+        page.keyboard.type('boil water')
+        page.keyboard.press('Enter')
+        expect(page.locator('#sres .results')).to_be_visible()
+        expect(page.locator('#searchQ')).to_have_value('boil water')
+        expect(page.locator('#pageTop')).to_be_focused()   # the page, as after any new page
+
+
 if __name__ == '__main__':
     ux_harness.main()

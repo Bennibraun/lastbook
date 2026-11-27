@@ -358,11 +358,12 @@ async function route() {
     if (stale(seq)) return;   // a newer page has been opened meanwhile: it does the rest
   } catch (e) { if (stale(seq)) return; setTitle(''); document.body.className = 'v-error'; main.innerHTML = emptyState('warn', 'This page could not be opened', e.message || e) }   // v-error: not a reading page, so a phone keeps its tab bar
   translateRendered(); wireRails(); dock(); barState();
-  $('#topQ').value = '';
+  const busy = document.activeElement === $('#topQ');   // the person is typing a search in the toolbar while this page came: leave it, and them, there
+  if (!busy) $('#topQ').value = '';
   const big = $('main h1'); if (big) h1seen.observe(big);
   if (v === 'ask') { bandState(); return }  // the chat manages its own scroll position
   if (y != null && v !== 'wiki') restoreScroll(h, y); else if (v !== 'wiki') requestAnimationFrame(() => { if (!$('.sit.open', main)) scrollTo(0, 0) });
-  if (y == null || !document.activeElement.closest('#tbBack:not(:disabled),#tbFwd:not(:disabled)')) startHere(cameFromSide);   // Back and Forward keep focus while they can be pressed again
+  if (!busy && (y == null || !document.activeElement.closest('#tbBack:not(:disabled),#tbFwd:not(:disabled)'))) startHere(cameFromSide);   // Back and Forward keep focus while they can be pressed again
   bandState(); alignTitle();
 }
 // Back, Forward or a reload return to the place the page was left. A page still filling in (pictures, results) may not be tall enough yet,
@@ -405,7 +406,7 @@ function startHere(fromSide) {
 }
 window.addEventListener('hashchange', route);
 let searchLive = null;   // on the search page, where the pane's field is the page's own (Windows), typing there updates the results
-$('#topSearch').addEventListener('submit', e => { e.preventDefault(); if (searchLive) { searchLive($('#topQ').value.trim(), true); $('#topQ').blur(); return } location.hash = '#/search?q=' + encodeURIComponent($('#topQ').value.trim()) });
+$('#topSearch').addEventListener('submit', e => { e.preventDefault(); $('#topQ').blur(); if (searchLive) return searchLive($('#topQ').value.trim(), true); location.hash = '#/search?q=' + encodeURIComponent($('#topQ').value.trim()) });
 $('#topQ').addEventListener('input', () => { if (searchLive) searchLive($('#topQ').value.trim(), false, true) });
 
 /* --------------------------------------------------------- the window -- */
