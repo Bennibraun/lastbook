@@ -1,0 +1,115 @@
+"""Chat in a real browser: the answer as it is written, stopped, cut off, or replaced by matching pages.
+
+The test library has no model. Where a test needs one, the server's assistant is swapped for a stand-in that streams the
+same events assistant.chat sends (found, sources, state, tool, delta, done, error), slowly, so the page sees a real stream.
+
+    python3 -B app/tests/chat_browser.py [--chromium /path/to/chromium]
+"""
+import json
+import os
+import socket
+import struct
+import time
+import unittest
+from unittest import mock
+
+import ux_harness
+from playwright.sync_api import expect
+
+server = ux_harness.server
+ONLINE = {'model': 'test-model', 'online': True, 'error': None, 'local': None, 'vision': False, 'index': {'state': 'off'}}
+SOURCES = [
+    {'key': 'S1', 'doc_id': 'manual', 'title': 'Field first aid manual', 'publisher': 'Test publisher', 'kind': 'pdf',
+     'pages': 12, 'page': 3, 't': None, 'excerpt': 'Boil water for one minute to make it safe to drink.'},
+    {'key': 'S2', 'doc_id': 'manual', 'title': 'Field first aid manual', 'publisher': 'Test publisher', 'kind': 'pdf',
+     'pages': 12, 'page': 4, 't': None, 'excerpt': 'Let the water cool in a clean, covered pot.'},
+]
+QUESTION = 'How do I make water safe to drink?'
+
+
+def model(lines=12, pause=0.1, end='done'):
+    """A stand-in for assistant.chat. end: done, unavailable (the model is gone before it writes), internal (an error
+    after some of the answer), reset (the connection drops after some of the answer)."""
+    def chat(messages, about, emit, cancelled):
+        emit({'type': 'found', 'count': 2})
+        emit({'type': 'sources', 'sources': SOURCES})
+        emit({'type': 'state', 'state': 'thinking'})
+        time.sleep(pause)
+        if end == 'unavailable':
+            emit({'type': 'error', 'error': 'model_unavailable', 'text': 'The local model stopped responding.'})
+            return
+        emit({'type': 'tool', 'name': 'search_library', 'args': {'query': 'boil water'}, 'phase': 'start'})
+        emit({'type': 'tool', 'name': 'search_library', 'args': {'query': 'boil water'}, 'phase': 'done', 'summary': {'count': 2}})
+        emit({'type': 'state', 'state': 'writing'})
+        answer = ''
+        for n in range(lines):
+            if cancelled():
+                return
+            piece = f'Step {n + 1}: bring the water to a rolling boil for one minute [S{n % 2 + 1}].\n\n'
+            answer += piece
+            emit({'type': 'delta', 'text': piece})
+            time.sleep(pause)
+        if end == 'internal':
+            emit({'type': 'error', 'error': 'internal', 'text': 'The assistant stopped on an internal error (KeyError).'})
+        elif end == 'reset':   # drop the connection at once, as a crash or a lost network would
+            handler = next(c.cell_contents for c in emit.__closure__ if isinstance(c.cell_contents, server.Handler))
+            handler.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            os.close(handler.connection.detach())
+        else:
+            emit({'type': 'done', 'answer': answer, 'sources': SOURCES, 'consulted': [], 'invalid': [], 'tools': [],
+                  'latency': {'first_token_s': 0.1, 'total_s': 1.0}})
+    return chat
+
+
+class Chat(ux_harness.LibraryTest):
+    def online(self, **kw):
+        self.enterContext(mock.patch.object(server.assistant, 'model_status', return_value=ONLINE))
+        self.enterContext(mock.patch.object(server.assistant, 'chat', model(**kw)))
+
+    def ask(self, question=QUESTION, **kw):
+        page = self.open('#/ask', wait='#chatIn', **kw)
+        page.fill('#chatIn', question)
+        page.press('#chatIn', 'Enter')
+        return page
+
+    def bot(self, page):
+        return page.locator('.msg.bot').last
+
+    # 1. Enter while an answer is written
+    def test_enter_twice_does_not_stop_the_answer(self):
+        self.online()
+        page = self.ask()
+        page.press('#chatIn', 'Enter')
+        expect(self.bot(page).locator('.ans-actions')).to_be_visible()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 12')
+        expect(self.bot(page)).not_to_contain_text('Stopped.')
+
+    def test_enter_on_a_follow_up_does_not_cut_the_answer_off(self):
+        self.online()
+        page = self.ask()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 1')
+        page.fill('#chatIn', 'And for how long?')
+        page.press('#chatIn', 'Enter')
+        expect(self.bot(page).locator('.ans-actions')).to_be_visible()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 12')
+        expect(self.bot(page)).not_to_contain_text('Stopped.')
+        expect(page.locator('#chatIn')).to_have_value('And for how long?')   # still there to send
+
+    def test_stop_button_still_stops(self):
+        self.online(lines=60)
+        page = self.ask()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 1')
+        page.click('#sendBtn')
+        expect(self.bot(page)).to_contain_text('(Stopped.)')
+        expect(page.locator('#sendBtn')).to_have_attribute('aria-label', 'Send')
+
+    def test_escape_still_stops(self):
+        self.online(lines=60)
+        page = self.ask()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 1')
+        page.press('#chatIn', 'Escape')
+        expect(self.bot(page)).to_contain_text('(Stopped.)')
+
+
+if __name__ == '__main__':
+    ux_harness.main()
