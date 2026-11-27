@@ -75,5 +75,18 @@ class Touch(ux_harness.LibraryTest):
         self.assertEqual(page.evaluate('scrollX'), 0)
 
 
+class Sharp(ux_harness.LibraryTest):
+    def test_page_image_is_sharp_on_a_phone(self):
+        for dpr in (2, 3):
+            context = self.browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=dpr)
+            self.addCleanup(context.close)
+            page = context.new_page()
+            page.goto(self.origin + '/#/read/manual?p=5')
+            page.wait_for_function('(i => i && i.complete && i.naturalWidth)(document.querySelector("img.pageimg"))')
+            shown, natural = page.evaluate('(i => [i.getBoundingClientRect().width, i.naturalWidth])(document.querySelector("img.pageimg"))')
+            widest = 1600 * 595 / 842   # the server makes the longer side at most 1600 pixels
+            self.assertGreaterEqual(natural, min(shown * dpr, widest) * 0.95, f'at {dpr}x')
+
+
 if __name__ == '__main__':
     ux_harness.main()
