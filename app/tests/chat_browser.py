@@ -173,6 +173,22 @@ class Chat(ux_harness.LibraryTest):
         page.press('#chatIn', 'Enter')
         expect(self.bot(page).locator('.ans-error')).to_contain_text('The library search did not work either.')
 
+    # 6. The Chats panel on a narrow window
+    def test_chats_panel_takes_focus_and_escape_closes_it(self):
+        page = self.open('#/ask', width=800, height=800, wait='#chatIn')
+        expect(page.locator('#chatIn')).to_be_focused()   # the page's own first focus comes just after it opens
+        page.click('#openSide')
+        expect(page.locator('#chatSide')).to_have_class('chat-side open')
+        self.assertTrue(page.evaluate("!!document.activeElement.closest('#chatSide')"))
+        self.assertTrue(page.evaluate("document.querySelector('.chat-main').inert"))
+        page.keyboard.press('Escape')
+        expect(page.locator('#chatSide')).to_have_class('chat-side')
+        expect(page.locator('#openSide')).to_be_focused()
+        self.assertFalse(page.evaluate("document.querySelector('.chat-main').inert"))
+        page.click('#openSide')
+        page.click('#closeSide')
+        expect(page.locator('#openSide')).to_be_focused()
+
 
 if __name__ == '__main__':
     ux_harness.main()

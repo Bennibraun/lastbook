@@ -96,8 +96,8 @@ const Chat = (() => {
       if (e.key === 'Escape') stop();
     });
     $('#composer').addEventListener('submit', e => { e.preventDefault(); if (busy()) { if (e.submitter) stop(); return } send(ta.value) });   // Enter while an answer is written leaves it be: only the Stop button stops it
-    $('#openSide').onclick = () => $('#chatSide').classList.add('open');
-    $('#closeSide').onclick = () => $('#chatSide').classList.remove('open');
+    $('#openSide').onclick = () => side(true);
+    $('#closeSide').onclick = () => side(false);
     $('#keepChats').onchange = e => {
       try { localStorage.setItem('sg.chatKeep', e.target.checked ? 'yes' : 'no') } catch { }
       if (!e.target.checked) { try { localStorage.removeItem('sg.chats') } catch { } toast('Chats will be forgotten when you close this page') } else { persist(); toast('Chats will be kept on this device') }
@@ -112,7 +112,13 @@ const Chat = (() => {
     const y = scrolls[here()];
     if (y != null) requestAnimationFrame(() => scrollTo(0, y)); else if (cur && cur.messages.length) scrollEnd(true); else scrollTo(0, 0);   // a new chat opens at its top
   }
-  const escStop = e => { if (e.key === 'Escape' && busy()) stop() };
+  const escStop = e => { if (e.key !== 'Escape') return; if ($('#chatSide.open')) side(false); else if (busy()) stop() };
+  // The chats list over the whole window (narrow windows): the chat behind it is out of reach until it closes.
+  function side(open) {
+    $('#chatSide').classList.toggle('open', open);
+    $('.chat-main').inert = open;
+    $(open ? '#closeSide' : '#openSide').focus();
+  }
   function autosize() { const ta = $('#chatIn'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px' }
   const busy = () => cur && live[cur.id] && live[cur.id].running;
   // The optional local AI (desktop app): [ready?, the line to show]. The server version has no s.local.
