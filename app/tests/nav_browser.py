@@ -53,5 +53,21 @@ class LeftPages(ux_harness.LibraryTest):
         self.assertEqual(left, [[0, 0]] * 6, 'players left behind still hold their file (networkState, readyState)')
 
 
+    def test_a_page_left_in_text_view_leaves_the_arrow_keys_alone(self):
+        page = self.open('#/guides')
+        self.delay(page, '**/api/page/manual/3', 2)
+        page.evaluate("location.hash = '#/read/manual?p=3&view=text'")
+        expect(page.locator('main h1')).to_have_text('Field first aid manual')
+        with page.expect_request_finished(lambda r: '/api/page/manual/3' in r.url, timeout=5000):
+            page.click('.side [data-nav=guides]')
+            expect(page.locator('main h1')).to_have_text(GUIDES)
+        page.wait_for_timeout(300)   # the text came after the person left: give the old page time to act on it
+        for start in ('#pageTop', 'main a'):
+            page.locator(start).first.focus()
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(100)
+            self.assertEqual(page.evaluate('location.hash'), '#/guides', f'ArrowRight from {start} turned a page of the manual')
+
+
 if __name__ == '__main__':
     ux_harness.main()
