@@ -44,6 +44,27 @@ class Videos(ux_harness.LibraryTest):
         self.assertIn('video-4', offers)
         self.assertEqual(cards, offers)
 
+    def test_the_transcript_follows_the_video_without_scrolling_the_page(self):
+        page = self.watching(width=1280, height=800)
+        # a long note under the video, so the transcript panel can leave the screen
+        page.evaluate('() => { document.querySelector("#morev").style.minHeight = "2000px" }')
+        page.evaluate('() => { const v = document.querySelector("#vid"); v.currentTime = 40; v.play() }')
+        page.wait_for_function('() => +document.querySelector(".cue.on")?.dataset.t >= 40')
+        page.mouse.move(300, 400)
+        page.mouse.wheel(0, 1600)
+        page.wait_for_function('() => scrollY > 1000')
+        page.wait_for_timeout(300)   # let the wheel scroll settle
+        self.assertLess(page.evaluate('() => document.querySelector("#tx").getBoundingClientRect().bottom'), 0)
+        y = page.evaluate('() => scrollY')
+        t = page.evaluate('() => +document.querySelector(".cue.on").dataset.t')
+        page.wait_for_function(f'() => +document.querySelector(".cue.on").dataset.t >= {t + 3}', timeout=8000)
+        self.assertEqual(page.evaluate('() => scrollY'), y)
+        inside = page.evaluate('''() => { const b = document.querySelector("#cues"), c = document.querySelector(".cue.on");
+            return c.offsetTop - b.firstElementChild.offsetTop >= b.scrollTop - 1
+              && c.offsetTop - b.firstElementChild.offsetTop + c.offsetHeight <= b.scrollTop + b.clientHeight + 1 }''')
+        self.assertTrue(inside, 'the active caption is in view in the transcript box')
+        self.assertGreater(page.evaluate('() => document.querySelector("#cues").scrollTop'), 0)
+
 
 if __name__ == '__main__':
     ux_harness.main()

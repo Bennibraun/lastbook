@@ -811,10 +811,14 @@ async function watch(id, t, from) {
   $('#cueQ').addEventListener('input', e => draw(e.target.value.trim()));
   box.addEventListener('click', e => { const b = e.target.closest('.cue'); if (b && b.dataset.t !== '') { vid.currentTime = +b.dataset.t; vid.play().catch(() => { }); if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }) } });
   let lastOn = null;
+  const follow = c => {   // scroll the list only: scrollIntoView would also scroll the page back up to the panel
+    const r = c.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop += r.top - b.top; else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  };
   vid.addEventListener('timeupdate', () => {
     const now = vid.currentTime; let on = null;
     for (const b of box.children) { if (b.dataset && b.dataset.t !== '' && +b.dataset.t <= now) on = b; else if (on) break }
-    if (on !== lastOn) { lastOn && lastOn.classList.remove('on'); on && on.classList.add('on'); lastOn = on; if (on && !$('#cueQ').value && innerWidth >= 1000) on.scrollIntoView({ block: 'nearest' }) }
+    if (on !== lastOn) { lastOn && lastOn.classList.remove('on'); on && on.classList.add('on'); lastOn = on; if (on && !$('#cueQ').value && innerWidth >= 1000) follow(on) }
   });
   try {
     const rel = await api('/api/videos/related/' + encodeURIComponent(id));
