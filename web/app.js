@@ -337,7 +337,7 @@ async function route() {
     await topics().catch(() => { });
     if (stale(seq)) return;
     if (!v || v === 'guides') await home();
-    else if (v === 't') await topicPage(parts[1], parts[2]);
+    else if (v === 't') await topicPage(parts[1], parts[2], y);
     else if (v === 'ask') await Chat.page(main, parts.slice(1), q);
     else if (v === 'videos') await (parts[1] ? videoRow(parts[1], q) : videosHome());
     else if (v === 'watch') await watch(parts[1], q.get('t'), q.get('from'));
@@ -542,7 +542,7 @@ function topicVideos(t) {
   const seen = new Set();
   return all.filter(i => i.src && i.src.kind === 'video' && !seen.has(i.src.id) && seen.add(i.src.id)).map(i => i.src);
 }
-async function topicPage(id, open) {
+async function topicPage(id, open, y) {
   const t = topicById(id);
   if (!t) return notFound();
   setTitle(t.title);
@@ -593,7 +593,7 @@ async function topicPage(id, open) {
     const p = store.get('progress', {}); p[cb.dataset.prog] = { ...(p[cb.dataset.prog] || {}), [cb.dataset.f]: cb.checked }; store.set('progress', p);
     cb.closest('.step').classList.toggle('done', !!p[cb.dataset.prog].practised);
   }));
-  if (open) { const c = $('#c-' + CSS.escape(open)); if (c) setTimeout(() => c.scrollIntoView({ block: 'start' }), 0) }
+  if (open && y == null) { const c = $('#c-' + CSS.escape(open)); if (c) setTimeout(() => c.scrollIntoView({ block: 'start' }), 0) }   // coming back, restoreScroll puts the page where it was
 }
 
 /* ------------------------------------------------------------- videos -- */
