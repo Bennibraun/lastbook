@@ -158,6 +158,20 @@ class Keyboard(ux_harness.LibraryTest):
         drawn(page)
         expect(left).to_be_focused()
 
+    def test_small_grey_text_on_a_guide_page_is_clear(self):
+        """The path above a guide's title, on its tinted header, and each limit's source line, on the pink of
+        "Know your limits". test_guide_contrast measures the guide colours; this measures these greys as drawn."""
+        page = self.open('#/t/hurt')
+        texts = {'path': '.ghero .crumbs [aria-current]', 'source of a limit': '.limits .lim-src'}
+        for look in ('plat-mac', 'plat-win'):
+            page.evaluate(f"document.documentElement.classList.remove('plat-mac', 'plat-win'); document.documentElement.classList.add({look!r})")
+            for scheme in ('light', 'dark'):
+                page.emulate_media(color_scheme=scheme)
+                for name, selector in texts.items():
+                    with self.subTest(look=look, scheme=scheme, text=name):
+                        ink, bg = page.locator(selector).first.evaluate(DRAWN)
+                        self.assertGreaterEqual(round(contrast(ink, bg), 2), 4.5)
+
 
 if __name__ == '__main__':
     ux_harness.main()
