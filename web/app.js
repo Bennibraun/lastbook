@@ -1266,7 +1266,7 @@ async function searchPage(q, kind) {
     const h = '#/search?q=' + encodeURIComponent(nq) + (kind !== 'all' ? '&kind=' + kind : '');
     if (nq === q) { if (commit) fresh = true; return }
     if (fresh) pushHere(h); else history.replaceState(null, '', h);
-    fresh = !!commit; q = nq; if (input.value !== nq) input.value = nq;
+    fresh = !!commit; q = nq; if (input.value.trim() !== nq) input.value = nq;
     $$('#kinds a').forEach(a => a.href = `#/search?q=${encodeURIComponent(nq)}&kind=${a.dataset.kind}`);
     askOffer(nq); results(nq, kind);
   }
