@@ -17,6 +17,21 @@ class Typing(ux_harness.LibraryTest):
         expect(box).to_have_value('boil water')
         expect(page.locator('#sres .results')).to_be_visible()
 
+    def test_unfinished_input_method_text_is_not_searched(self):
+        page = self.open('#/search')
+        asked = []
+        page.on('request', lambda r: asked.append(r.url))
+        page.locator('#searchQ').click()
+        cdp = page.context.new_cdp_session(page)
+        for n in range(1, 5):
+            cdp.send('Input.imeSetComposition', {'text': 'shui'[:n], 'selectionStart': n, 'selectionEnd': n})
+            page.wait_for_timeout(100)
+        page.wait_for_timeout(900)   # still choosing the character, longer than the pause before results update
+        cdp.send('Input.insertText', {'text': '水'})
+        expect(page).to_have_url(re.compile(r'#/search\?q=%E6%B0%B4$'))
+        expect(page.locator('#searchQ')).to_have_value('水')
+        self.assertEqual([u for u in asked if re.search(r'q=s(h|%|&|$)', u)], [])
+
 
 class Results(ux_harness.LibraryTest):
     def test_manual_results_do_not_wait_for_videos(self):
