@@ -80,7 +80,7 @@ button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .plat-mac :focus-visible{outline:auto 3px -webkit-focus-ring-color;outline-offset:1px}
 .plat-win :focus-visible{outline:2px solid var(--ink);outline-offset:1px;box-shadow:0 0 0 1px var(--bg);border-radius:var(--r-ctl)}
-[tabindex="-1"]:focus{outline:none!important;box-shadow:none!important}   /* the page title takes focus on each new page, for screen readers; it is not a control */
+[tabindex="-1"]:not(a):focus{outline:none!important;box-shadow:none!important}   /* the page title takes focus on each new page, for screen readers; it is not a control. Not links: the sidebar's rows are -1 while the arrow keys move among them */
 /* fields whose box already shows focus get no second ring inside it */
 .bigsearch input:focus-visible,.comp-row textarea:focus-visible,.map-search input:focus-visible,.top-search input:focus-visible{outline:none}
 .plat-win .bigsearch input:focus-visible,.plat-win .comp-row textarea:focus-visible,.plat-win .map-search input:focus-visible{box-shadow:none}
