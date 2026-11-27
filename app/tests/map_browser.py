@@ -3,9 +3,11 @@
 The test library has no map data; where a map response matters it is stubbed with page.route.
     python3 -B app/tests/map_browser.py [--chromium /path/to/chromium]
 """
+import re
 from urllib.parse import parse_qs
 
 import ux_harness
+from playwright.sync_api import expect
 
 
 def view(page):
@@ -39,6 +41,21 @@ class Map(ux_harness.LibraryTest):
         self.assertEqual(z, 13)
         self.assertAlmostEqual(lat, 39.74, delta=0.01)
         self.assertAlmostEqual(lon, -104.99, delta=0.01)
+
+
+    def test_map_link_on_the_map_then_escape_closes_only_layers(self):
+        page = self.open('#/map', wait='#mapwrap')
+        view(page)
+        page.evaluate("document.getElementById('mapwrap').dataset.old = '1'")
+        page.click('.side a[data-nav=map]')
+        page.wait_for_selector('#mapwrap:not([data-old])')
+        view(page)
+        page.evaluate("document.getElementById('mapwrap').classList.add('max')")   # full screen where the browser has no Fullscreen API
+        page.click('#layers-btn')
+        expect(page.locator('#layers')).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(page.locator('#layers')).to_be_hidden()
+        expect(page.locator('#mapwrap')).to_have_class(re.compile(r'\bmax\b'))
 
 
 if __name__ == '__main__':
