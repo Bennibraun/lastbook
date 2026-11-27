@@ -771,7 +771,7 @@ async function watch(id, t, from) {
     }
   });
   vid.addEventListener('pause', saveProg);
-  leaving = () => { saveProg(); vid.pause() };
+  leaving = () => { saveProg(); vid.pause(); vid.removeAttribute('src'); vid.load() };   // let go of the file: a paused player off the page keeps its connection, and a browser has only six
   // keep "Ask about this video" pointing at the current moment
   vid.addEventListener('pause', () => { const a = $('#askv'); if (a) a.href = `#/ask?about=${encodeURIComponent('video:' + id + ':' + Math.round(vid.currentTime))}&${fromQ()}` });
   let cues = [];

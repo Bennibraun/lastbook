@@ -33,5 +33,25 @@ class LeftPages(ux_harness.LibraryTest):
         self.assertEqual(sorted(r.url for r in pending), [], 'map requests still open after leaving the map')
 
 
+    def test_a_video_left_behind_lets_go_of_its_file(self):
+        # A played video that is paused and taken off the page keeps its file open until the browser tidies up; six of
+        # them hold every connection. The clips here are small enough to load whole, so check the players directly.
+        page = self.open('#/guides')
+        page.evaluate("""() => { window.players = [];
+            new MutationObserver(() => document.querySelectorAll('video').forEach(v => players.includes(v) || players.push(v)))
+              .observe(document, { childList: true, subtree: true }) }""")
+        for n in range(1, 7):
+            page.evaluate(f"location.hash = '#/watch/video-{n}'")
+            expect(page.locator('#vid')).to_have_attribute('src', f'/videos/clip-{n}.webm')
+            page.evaluate("""() => new Promise(ok => { const v = document.querySelector('#vid'); v.muted = true;
+                v.addEventListener('playing', ok, { once: true }); v.play() })""")
+        start = time.monotonic()
+        page.click('.side [data-nav=guides]')
+        expect(page.locator('main h1')).to_have_text(GUIDES, timeout=2000)
+        self.assertLess(time.monotonic() - start, 2)
+        left = page.evaluate("players.filter(v => !v.isConnected).map(v => [v.networkState, v.readyState])")
+        self.assertEqual(left, [[0, 0]] * 6, 'players left behind still hold their file (networkState, readyState)')
+
+
 if __name__ == '__main__':
     ux_harness.main()
