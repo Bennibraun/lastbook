@@ -337,6 +337,7 @@ async function route() {
   $('#tbActs').replaceChildren(); $('#tbTitle').textContent = $('#tbSub').textContent = ''; $('#tbTitle').title = $('#tbSub').title = ''; searchLive = null; main.classList.remove('own-title');
   if (leaving) { try { leaving() } catch { } leaving = null }
   window.onresize = null; main.onkeydown = pageTop.onkeydown = null;
+  for (const c of main.children) c.inert = true;   // the page being left takes no taps while the next one loads (its content replaces this)
   try {
     MapView.stop();   // also map to map: the new map sets up its own keys, timers and full screen
     await topics().catch(() => { });
@@ -362,6 +363,7 @@ async function route() {
     else notFound();
     if (stale(seq)) return;   // a newer page has been opened meanwhile: it does the rest
   } catch (e) { if (stale(seq)) return; setTitle(''); document.body.className = 'v-error'; main.innerHTML = emptyState('warn', 'This page could not be opened', e.message || e) }   // v-error: not a reading page, so a phone keeps its tab bar
+  for (const c of main.children) c.inert = false;   // a view that built nothing (it went on to another address) leaves the page as it was
   if (y != null && opened[h]) $$('details', main).forEach((d, i) => { if (i in opened[h]) d.open = opened[h][i] });
   translateRendered(); wireRails(); dock(); barState();
   $('#topQ').value = '';

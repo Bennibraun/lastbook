@@ -176,6 +176,7 @@ body.v-read .tabbar{display:none}
 
 main{display:block;max-width:1120px;margin:0 auto;padding:18px 16px 48px;min-height:60vh}
 main:focus{outline:none}
+main>[inert]{opacity:.6;transition:opacity 0s .3s}   /* the page being left, when the next one is slow to load */
 .loading{color:var(--ink3);padding:30px 0}
 
 /* phones: bar with name and search, tabs at the bottom, page back buttons */

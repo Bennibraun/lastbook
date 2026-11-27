@@ -1,4 +1,4 @@
-"""Guides: coming back puts you where you were.
+"""Guides: coming back puts you where you were, and a guide waits while the next page loads.
 
     python3 -B app/tests/guides_browser.py [--chromium /path/to/chromium]
 """
@@ -20,6 +20,11 @@ def tap(page, el):
     """Click where `el` is on screen, as a person does (Playwright's own click first scrolls a sticky element to where it would be)."""
     x, y = el.evaluate('e => { const r = e.getClientRects()[0]; return [r.x + r.width / 2, r.y + r.height / 2] }')   # a link may wrap
     page.mouse.click(x, y)
+
+
+def live(page, selector):
+    """Whether `selector` takes taps (nothing around it is inert)."""
+    return page.evaluate('s => !document.querySelector(s).closest("[inert]")', selector)
 
 
 class ComingBack(ux_harness.LibraryTest):
@@ -99,6 +104,62 @@ class ComingBack(ux_harness.LibraryTest):
                 page.wait_for_selector('.limits details')
                 expect(more).to_have_attribute('open', '')
                 self.assertLessEqual(abs(page.evaluate(SETTLED) - y0), 2)
+
+
+class WhileLoading(ux_harness.LibraryTest):
+    def slow_guide(self):
+        page = self.open('#/t/hurt/bleeding', **PHONE)
+        self.delay(page, '**/api/doc/**', 1.5)
+        page.evaluate(SETTLED)   # the link has put the situation at the top
+        card = page.locator('#c-bleeding .rcards a[href^="#/read/"]').first
+        for el in (page.locator('[data-choice="bleeding"]'), card):   # both on screen, where a tap lands
+            self.assertTrue(el.evaluate('e => { const r = e.getClientRects()[0]; return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }'))
+        return page, card
+
+    def test_tapping_the_situation_while_a_reading_loads_keeps_the_reading_address(self):
+        page, card = self.slow_guide()
+        with page.expect_request('**/api/doc/**'):   # the reading has begun to load
+            tap(page, card)
+        tap(page, page.locator('[data-choice="bleeding"]'))
+        page.wait_for_selector('main .rtitle')
+        self.assertTrue(page.evaluate('location.hash').startswith('#/read/'))
+        page.reload()
+        page.wait_for_selector('main .rtitle')
+
+    def test_tapping_a_reading_twice_still_goes_back_to_the_guide(self):
+        page, card = self.slow_guide()
+        with page.expect_request('**/api/doc/**'):
+            tap(page, card)
+        tap(page, card)
+        page.wait_for_selector('main .rtitle')
+        back = page.locator('main .rtop a.back')
+        expect(back).to_have_text(page.evaluate('SHORT.hurt'))
+        self.assertEqual(back.get_attribute('href'), '#/t/hurt/bleeding')
+
+    def test_the_guide_takes_taps_again_when_the_next_page_fails_or_is_passed(self):
+        page, _ = self.slow_guide()
+        go(page, '#/read/nothing-here')
+        page.wait_for_function('() => document.querySelector("[data-choice=bleeding]")?.closest("[inert]")')   # loading
+        expect(page.locator('main')).to_contain_text('This page could not be opened', timeout=10000)
+        self.assertTrue(live(page, 'main .empty, main > *'))
+        go(page, '#/t/hurt')
+        page.wait_for_selector('[data-choice="bleeding"]')
+        with page.expect_response('**/api/doc/manual'):
+            go(page, '#/read/manual')
+            go(page, '#/t/hurt/bleeding')   # passed by the guide before the reading has loaded
+        expect(page.locator('#c-bleeding.open')).to_be_visible()
+        self.assertTrue(live(page, '[data-choice="bleeding"]'))
+        self.assertEqual(page.evaluate('document.querySelectorAll("[inert]").length'), 0)
+
+    def test_a_page_still_filling_in_takes_taps(self):
+        page = self.open('#/t/hurt', **PHONE)
+        self.delay(page, '**/api/videos', 1.5)
+        go(page, '#/guides')
+        page.wait_for_selector('#bigQ')
+        self.assertEqual(page.locator('#homeVideos').inner_text().strip(), '')   # the videos are still coming
+        self.assertTrue(live(page, '#bigQ'))
+        page.fill('#bigQ', 'burn', timeout=1000)
+        page.wait_for_selector('#homeVideos .vcard, #homeVideos a')   # let the slow answer finish before the page closes
 
 
 if __name__ == '__main__':
