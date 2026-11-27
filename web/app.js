@@ -254,11 +254,12 @@ function backButton(from, fallback) {
   return `<a class="back" href="${esc(href)}" data-back>${ico('back')}<span${key ? ` data-i18n="${key}"` : ''}>${esc(label)}</span></a>`;
 }
 // Links into readers carry where you came from; refresh it at click time (sections may have opened since render).
+// A link to another page of the same document (the pager) keeps it, as the arrow keys do.
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#/read/"],a[href^="#/watch/"],a[href^="#/wiki/"],a[href^="#/collection"],a[href^="#/ask?about"]');
   if (!a || a.hasAttribute('data-back')) return;
   const h = a.getAttribute('href'), i = h.indexOf('from=');
-  if (i > -1) a.setAttribute('href', h.slice(0, i) + 'from=' + encodeURIComponent(here()));
+  if (i > -1 && h.split('?')[0] !== here().split('?')[0]) a.setAttribute('href', h.slice(0, i) + 'from=' + encodeURIComponent(here()));
 }, true);
 // Prefer real history so scroll position and open sections come back exactly (not inside encyclopedia frames).
 document.addEventListener('click', e => {
@@ -289,7 +290,7 @@ const scrolls = JSON.parse(sessionStorage.getItem('sg.scroll') || '{}');
 try { history.scrollRestoration = 'manual' } catch { }   // the page restores its own place (restoreScroll), once it is built
 let current = null;
 window.addEventListener('scroll', () => { if (current && !$('#wframe')) scrolls[current] = scrollY }, { passive: true });   // an article scrolls in its frame, which keeps its own place (wiki)
-window.addEventListener('pagehide', () => sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)));
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { } });
 function parse() {
   const h = here().slice(1) || '/';
   const [path, qs] = h.split('?');
@@ -315,7 +316,7 @@ async function route() {
     _replace({ ...(history.state || {}), lb: navAt }, '');
   }
   navStack[navAt] = h; keepNav();
-  sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls));
+  try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { }
   current = h;
   const y = typeof at === 'number' ? scrolls[h] : null;   // read now: while the page is rebuilt it scrolls (shorter, then taller), and those scrolls are recorded too
   const v = parts[0] || 'videos';
