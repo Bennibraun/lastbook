@@ -1291,26 +1291,29 @@ async function results(q, kind) {
   if (kind === 'wiki') return zimResults(q, $('#szim'), 40);
   // Each part answers whether it found anything; "nothing matched" shows once, only when none did.
   const parts = kind === 'all' || kind === 'read' ? [passages(q, seq)] : [];
-  const reqs = [api('/api/find?q=' + encodeURIComponent(q) + '&kind=' + (kind === 'video' ? 'video' : 'read'))];
-  if (kind === 'all') reqs.push(api('/api/find?q=' + encodeURIComponent(q) + '&kind=video').catch(() => null));
-  $('#sres').innerHTML = '<p class="loading">Searching…</p>';
-  const found = (async () => {
-    try {
-      const [d, vd] = await Promise.all(reqs);
-      if (seq !== searchSeq) return true;
-      const vids = (kind === 'video' ? d : vd)?.results || [];
-      if (kind === 'video') { $('#sres').innerHTML = vids.length ? `<div class="vgrid" style="margin-top:14px">${vids.map(r => vcard(r)).join('')}</div>` : ''; return vids.length > 0 }
-      if (vids.length) { $('#svid').innerHTML = secHead('Videos', '', `<a href="#/search?q=${encodeURIComponent(q)}&kind=video">See all</a>`) + rail(vids.slice(0, 10).map(r => vcard(r)).join('')); translateRendered($('#svid')); wireRails($('#svid')) }
-      $('#sres').innerHTML = d.results.length ? `<h2>In the manuals and saved pages</h2>
+  // Each part shows as soon as it answers: the video search can take much longer than the rest.
+  const find = k => api('/api/find?q=' + encodeURIComponent(q) + '&kind=' + k);
+  const failed = e => { if (seq === searchSeq) $('#sres').innerHTML = errorBox(e, 'Search isn’t responding.') + '<p class="small muted">The library may be busy rebuilding its index. Try again in a minute.</p>'; return true };
+  $('#sres').innerHTML = '<p class="loading">Searching…</p>';   // until results come, or every part has answered
+  if (kind === 'video') parts.push(find('video').then(d => {
+    if (seq === searchSeq && d.results.length) $('#sres').innerHTML = `<div class="vgrid" style="margin-top:14px">${d.results.map(r => vcard(r)).join('')}</div>`;
+    return d.results.length > 0;
+  }).catch(failed));
+  else parts.push(find('read').then(d => {
+    if (seq === searchSeq && d.results.length) $('#sres').innerHTML = `<h2>In the manuals and saved pages</h2>
         ${d.expanded.length ? `<p class="small muted">Also looked for: ${d.expanded.slice(0, 10).map(esc).join(', ')}${d.mode === 'some words' ? ' · showing pages with some of your words' : ''}</p>` : ''}
-        <div class="results">${d.results.map(resultCard).join('')}</div>` : '';
-      return d.results.length + vids.length > 0;
-    } catch (e) { if (seq === searchSeq) $('#sres').innerHTML = errorBox(e, 'Search isn’t responding.') + '<p class="small muted">The library may be busy rebuilding its index. Try again in a minute.</p>'; return true }
-  })();
-  parts.push(found);
-  if (kind === 'all') parts.push(found.then(() => seq === searchSeq && zimResults(q, $('#szim'), 6, 'In the encyclopedias')));
+        <div class="results">${d.results.map(resultCard).join('')}</div>`;
+    return d.results.length > 0;
+  }).catch(failed));
+  if (kind === 'all') parts.push(find('video').then(vd => {
+    const vids = vd?.results || [];
+    if (seq === searchSeq && vids.length) { $('#svid').innerHTML = secHead('Videos', '', `<a href="#/search?q=${encodeURIComponent(q)}&kind=video">See all</a>`) + rail(vids.slice(0, 10).map(r => vcard(r)).join('')); translateRendered($('#svid')); wireRails($('#svid')) }
+    return vids.length > 0;
+  }).catch(() => false), zimResults(q, $('#szim'), 6, 'In the encyclopedias'));
   const any = (await Promise.all(parts)).some(Boolean);
-  if (seq === searchSeq && !g.length && !any) { $('#sres').innerHTML = emptySearch(q); offerNote(q) }
+  if (seq !== searchSeq) return;
+  if (!g.length && !any) { $('#sres').innerHTML = emptySearch(q); offerNote(q) }
+  else $('.loading', $('#sres'))?.remove();
 }
 // Most relevant pages from the shared keyword + meaning-based retriever (the same one the assistant uses).
 async function passages(q, seq) {
