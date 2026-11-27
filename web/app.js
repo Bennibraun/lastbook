@@ -360,7 +360,7 @@ async function route() {
   const big = $('main h1'); if (big) h1seen.observe(big);
   if (v === 'ask') { bandState(); return }  // the chat manages its own scroll position
   if (y != null && v !== 'wiki') restoreScroll(h, y); else if (v !== 'wiki') requestAnimationFrame(() => { if (!$('.sit.open', main)) scrollTo(0, 0) });
-  if (y == null) startHere(cameFromSide);
+  if (y == null || !document.activeElement.closest('#tbBack:not(:disabled),#tbFwd:not(:disabled)')) startHere(cameFromSide);   // Back and Forward keep focus while they can be pressed again
   bandState(); alignTitle();
 }
 // Back, Forward or a reload return to the place the page was left. A page still filling in (pictures, results) may not be tall enough yet,
@@ -398,6 +398,7 @@ function startHere(fromSide) {
   if (fromSide && !(MAC && !wide.matches) && document.activeElement && document.activeElement.closest('.side,.tabbar')) return;
   const h1 = $('h1', main);
   pageTop.textContent = (h1 && h1.textContent.trim()) || document.title;
+  if (document.activeElement === pageTop) pageTop.blur();   // focused again, it is read again
   pageTop.focus({ preventScroll: true });
 }
 window.addEventListener('hashchange', route);

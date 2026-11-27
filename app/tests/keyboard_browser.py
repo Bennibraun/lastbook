@@ -6,6 +6,8 @@ import ux_harness
 from playwright.sync_api import expect
 
 FOCUSED = "(e => e.tagName + (e.id ? '#' + e.id : ''))(document.activeElement)"
+# a new page is built: the marker focus starts from carries its name
+SETTLED = "document.getElementById('pageTop').textContent === document.querySelector('main h1').textContent.trim()"
 
 
 def luminance(rgb):
@@ -51,6 +53,45 @@ class Keyboard(ux_harness.LibraryTest):
         self.assertEqual(page.evaluate("document.activeElement.getAttribute('href')"), '#/map')
         self.assertEqual(page.evaluate("document.activeElement.tabIndex"), -1)
         self.assertNotEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), 'none')
+
+    def page_name(self, page):
+        """What a screen reader hears when focus lands on the page-name marker, and the page's own title."""
+        return page.evaluate("[document.getElementById('pageTop').textContent, document.querySelector('main h1').textContent.trim()]")
+
+    def test_back_names_the_page_it_returns_to_and_keeps_its_place(self):
+        page = self.open('#/guides', height=900)
+        page.wait_for_function(SETTLED)
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")   # after its move to the top
+        page.evaluate("scrollTo(0, 300)")
+        page.wait_for_function("scrollY === 300")
+        page.evaluate("document.querySelector('main a[href^=\"#/t/hurt\"]').focus({ preventScroll: true })")
+        y = page.evaluate("scrollY")
+        page.keyboard.press('Enter')
+        expect(page.locator('main h1')).to_have_text('Someone is hurt or sick')
+        page.go_back()
+        expect(page.locator('#tbFwd')).to_be_enabled()   # the page is built
+        page.wait_for_function(f"scrollY === {y}")
+        top, h1 = self.page_name(page)
+        self.assertEqual(top, h1)
+        expect(page.locator('#pageTop')).to_be_focused()
+
+    def test_toolbar_back_keeps_focus_until_the_first_page(self):
+        page = self.open('#/guides', height=900)
+        page.focus('main a[href^="#/t/hurt"]')
+        page.keyboard.press('Enter')
+        expect(page.locator('main h1')).to_have_text('Someone is hurt or sick')
+        page.evaluate("location.hash = '#/videos'")
+        page.wait_for_function("location.hash === '#/videos' && " + SETTLED)
+        page.focus('#tbBack')
+        page.keyboard.press('Enter')   # Back stays where it is, so it can be pressed again
+        expect(page.locator('#tbFwd')).to_be_enabled()
+        expect(page.locator('main h1')).to_have_text('Someone is hurt or sick')
+        self.assertEqual(page.evaluate(FOCUSED), 'BUTTON#tbBack')
+        page.keyboard.press('Enter')   # the first page: Back can go no further
+        expect(page.locator('#tbBack')).to_be_disabled()
+        self.assertEqual(page.evaluate(FOCUSED), 'P#pageTop')
+        top, h1 = self.page_name(page)
+        self.assertEqual(top, h1)
 
 
 if __name__ == '__main__':
