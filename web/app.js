@@ -222,7 +222,7 @@ function translateRendered(root = main) { i18n?.apply(root) }
 function wireRails(root = main) {
   $$('.rail-wrap', root).forEach(w => {
     const r = $('.rail', w), l = $('.rail-btn.l', w), rb = $('.rail-btn.r', w);
-    const upd = () => { l.hidden = r.scrollLeft < 10; rb.hidden = r.scrollLeft + r.clientWidth > r.scrollWidth - 10 };
+    const upd = () => { const f = document.activeElement; l.hidden = r.scrollLeft < 10; rb.hidden = r.scrollLeft + r.clientWidth > r.scrollWidth - 10; if (f === rb && rb.hidden) l.focus(); else if (f === l && l.hidden) rb.focus() };   // an arrow that goes at the end hands its focus to the other
     l.onclick = () => r.scrollBy({ left: -r.clientWidth * .85, behavior: 'smooth' });
     rb.onclick = () => r.scrollBy({ left: r.clientWidth * .85, behavior: 'smooth' });
     r.addEventListener('scroll', upd, { passive: true }); upd();
@@ -412,7 +412,7 @@ const wide = matchMedia('(min-width:900px)');
 // The toolbar names the page once its large title has scrolled up under the toolbar.
 const h1seen = new IntersectionObserver(es => html.classList.toggle('h1-gone', !es[es.length - 1].isIntersecting), { rootMargin: `-${(parseInt(getComputedStyle(html).getPropertyValue('--top-h')) || 52) + (parseInt(getComputedStyle(html).getPropertyValue('--cap-h')) || 0)}px 0px 0px 0px` });
 // Windows' folded pane shows icons only. Use the translated row names as tooltips.
-function railTitles() { const icons = html.classList.contains('compact') && !html.classList.contains('side-open'); $$('.side a.row-s').forEach(a => icons ? a.title = $('span', a).textContent : a.removeAttribute('title')) }
+function railTitles() { const icons = html.classList.contains('compact') && !html.classList.contains('side-open'); $$('.side a.row-s').forEach(a => icons ? a.title = $('span', a).textContent : a.removeAttribute('title')); $('#sideBtn').setAttribute('aria-expanded', wide.matches ? !html.classList.contains('side-off') : html.classList.contains('side-open')) }   // and the sidebar button says whether the sidebar is out
 addEventListener('resize', railTitles);
 // The toolbar's field says only 'Search' when it is too narrow for the whole hint, as Windows' and the Mac's own narrow fields do
 function searchPlaceholder() {
@@ -483,7 +483,7 @@ document.addEventListener('keydown', e => {
   else if (MAC && e.metaKey && e.ctrlKey && is('S')) { e.preventDefault(); toggleSide() }   // Windows apps have no key for this: the ☰ button
   else if (MAC ? e.metaKey && e.altKey && is('I') : e.ctrlKey && e.shiftKey && is('I')) { e.preventDefault(); if ($('.about-src', main)) toggleInsp() }
   else if (e.key === 'Escape') {
-    if (html.classList.contains('side-open')) { html.classList.remove('side-open'); railTitles() }
+    if (html.classList.contains('side-open')) { if ($('#side').contains(document.activeElement)) $('#sideBtn').focus(); html.classList.remove('side-open'); railTitles() }
     else if (document.activeElement === $('#topQ')) { $('#topQ').value = ''; $('#topQ').blur() }
   }
 });
