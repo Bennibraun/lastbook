@@ -102,6 +102,14 @@ class Videos(ux_harness.LibraryTest):
         expect(page.locator('#vg .vcard')).to_have_count(8 + EXTRA)
         self.assertTrue(page.evaluate('() => document.activeElement === document.querySelectorAll("#vg .vcard")[48]'))
 
+    def test_the_videos_search_finds_a_plural(self):
+        page = self.open('#/videos')
+        page.fill('#vq', 'tourniquets')
+        page.press('#vq', 'Enter')
+        page.wait_for_selector('#vg .vcard, #vg .empty')
+        expect(page.locator('#vg .vcard')).to_have_count(1)
+        expect(page.locator('#vg .vcard b')).to_have_text('Test video 1: tourniquet basics')
+
 
 if __name__ == '__main__':
     ux_harness.main()

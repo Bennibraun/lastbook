@@ -567,8 +567,8 @@ def videos_list(row, q='', length='', sort='', offset=0, limit=48):
     else:
         rs = [r for r in catalog()['by_id'].values() if r['kind'] == 'video' and (row in ('', 'all') or vrow_of(r) == row)]
     if q:
-        words = q.lower().split()
-        rs = [r for r in rs if all(w in (r['title'] + ' ' + r.get('publisher', '')).lower() for w in words)]
+        _, groups = query_groups(q)  # as the search does: no stop words, a plural finds its singular, a few other words
+        rs = [r for r in rs if all(any(w in (r['title'] + ' ' + r.get('publisher', '')).lower() for w in g) for g in groups)]
     d = lambda r: r.get('duration') or 0
     if length == 'short':
         rs = [r for r in rs if d(r) and d(r) < 600]
