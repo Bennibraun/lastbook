@@ -65,6 +65,20 @@ class Videos(ux_harness.LibraryTest):
         self.assertTrue(inside, 'the active caption is in view in the transcript box')
         self.assertGreater(page.evaluate('() => document.querySelector("#cues").scrollTop'), 0)
 
+    def test_typing_in_the_transcript_search_rebuilds_the_list_once(self):
+        page = self.watching()
+        page.evaluate('''() => { window.rebuilds = 0;
+            new MutationObserver(() => { window.rebuilds++ }).observe(document.querySelector("#cues"), { childList: true }) }''')
+        page.click('#cueQ')
+        page.keyboard.type('caption 12', delay=60)
+        page.wait_for_timeout(1000)   # the filter waits for a pause in typing
+        self.assertLessEqual(page.evaluate('rebuilds'), 2)
+        cues = page.evaluate('() => fetch("/api/transcript/video-1").then(r => r.json()).then(d => d.cues)')
+        want = [c['text'] for c in cues if 'caption 12' in c['text'].lower()]
+        self.assertTrue(want)
+        expect(page.locator('#cues .cue span')).to_have_text(want)
+        expect(page.locator('#cues .cue mark').first).to_have_text('Caption 12')
+
 
 if __name__ == '__main__':
     ux_harness.main()

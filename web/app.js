@@ -808,7 +808,8 @@ async function watch(id, t, from) {
       : `<p class="muted" style="padding:12px 14px">${cues.length ? 'No matching words.' : 'No transcript was saved for this video, so search and the assistant can’t see what’s said in it.'}</p>`;
   };
   draw('');
-  $('#cueQ').addEventListener('input', e => draw(e.target.value.trim()));
+  let typing;   // redraw once typing stops, not on every key: a long transcript takes a moment to draw
+  $('#cueQ').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => draw(e.target.value.trim()), 150) });
   box.addEventListener('click', e => { const b = e.target.closest('.cue'); if (b && b.dataset.t !== '') { vid.currentTime = +b.dataset.t; vid.play().catch(() => { }); if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }) } });
   let lastOn = null;
   const follow = c => {   // scroll the list only: scrollIntoView would also scroll the page back up to the panel
