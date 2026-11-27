@@ -3,8 +3,23 @@
 Run with the optional Playwright development tool and a Chrome or Chromium:
     python3 -B app/tests/videos_browser.py [--chromium /path/to/chromium]
 """
+import json
+import shutil
+
 import ux_harness
 from playwright.sync_api import expect
+
+# More videos than one page of a list (48), so "Show more videos" appears: copies of the clip, never links.
+EXTRA = 60
+_lib = ux_harness.DATA / 'library-data'
+_recs = json.loads((_lib / 'catalog.json').read_text(encoding='utf-8'))
+for _n in range(1, EXTRA + 1):
+    _path = f'videos/extra-{_n}.webm'
+    shutil.copyfile(ux_harness.CLIP, _lib / _path)
+    _recs.append({'id': f'extra-{_n}', 'kind': 'video', 'title': f'Extra video {_n:02d}: water basics', 'publisher': 'Test channel',
+                  'collection': 'Test videos', 'category': 'first-aid', 'path': _path, 'bytes': ux_harness.CLIP.stat().st_size,
+                  'duration': 150})
+(_lib / 'catalog.json').write_text(json.dumps(_recs), encoding='utf-8')
 
 STOPPED = lambda t, **more: {'t': t, 'd': 150, 'title': 'Test video', 'at': 1, **more}
 
@@ -78,6 +93,14 @@ class Videos(ux_harness.LibraryTest):
         self.assertTrue(want)
         expect(page.locator('#cues .cue span')).to_have_text(want)
         expect(page.locator('#cues .cue mark').first).to_have_text('Caption 12')
+
+    def test_show_more_videos_keeps_the_keyboard_in_the_list(self):
+        page = self.open('#/videos/all', wait='#vmb')
+        expect(page.locator('#vg .vcard')).to_have_count(48)
+        page.focus('#vmb')
+        page.keyboard.press('Enter')
+        expect(page.locator('#vg .vcard')).to_have_count(8 + EXTRA)
+        self.assertTrue(page.evaluate('() => document.activeElement === document.querySelectorAll("#vg .vcard")[48]'))
 
 
 if __name__ == '__main__':
