@@ -141,7 +141,7 @@ const MapView = (() => {
     const toolsEdge = () => { const more = tools.scrollHeight - tools.clientHeight; tools.classList.toggle('more-b', more > 1 && tools.scrollTop < more - 1); tools.classList.toggle('more-t', more > 1 && tools.scrollTop > 1) };
     tools.addEventListener('scroll', toolsEdge, { passive: true });
     const toolsSeen = new ResizeObserver(toolsEdge); toolsSeen.observe(tools); [...tools.children].forEach(c => toolsSeen.observe(c));
-    const place = isFinite(lat) && isFinite(lon) ? null : home;
+    const place = isFinite(lat) && isFinite(lon) ? null : load('mapView', null) || home;   // a bare #/map: where the map was left, then the home area
     const openWhole = !place && !(isFinite(lat) && isFinite(lon));   // nothing says where to open: the whole of this map, once its bounds have come
     st = { lat: isFinite(lat) ? lat : place ? place.lat : 39, lon: isFinite(lon) ? lon : place ? place.lon : -98, z: isFinite(z) ? Math.max(MINZ, Math.min(MAXZ, z)) : place ? place.z : 4,
       on: new Set(on), tiles: new Map(), pending: new Set(), gen: 0, mark: null, sel: null, raf: 0, alive: true, pins: [], pinBox: null, hits: [], serial: { pins: 0, near: 0, members: 0, place: 0 }, hover: null,
@@ -355,7 +355,7 @@ const MapView = (() => {
   }
   function settle(keepList) {
     if (!st) return;
-    draw(); coverage();
+    draw(); coverage(); save('mapView', { lat: st.lat, lon: st.lon, z: st.z });
     history.replaceState(null, '', `#/map?lat=${st.lat.toFixed(5)}&lon=${st.lon.toFixed(5)}&z=${st.z.toFixed(2)}&layers=${[...st.on].join(',')}`);  // a pin= marker belongs to the visit that linked it
     if (!keepList) st.listAt = null;
     clearTimeout(st.nt); st.nt = setTimeout(() => { if (!st) return; if (!st.listAt) nearby(); loadPins() }, 200);

@@ -3,7 +3,16 @@
 The test library has no map data; where a map response matters it is stubbed with page.route.
     python3 -B app/tests/map_browser.py [--chromium /path/to/chromium]
 """
+from urllib.parse import parse_qs
+
 import ux_harness
+
+
+def view(page):
+    """The map's place from the address bar, once it has written one."""
+    page.wait_for_function("/[?&]z=/.test(location.hash)")
+    q = parse_qs(page.evaluate('location.hash').split('?', 1)[1])
+    return float(q['lat'][0]), float(q['lon'][0]), float(q['z'][0])
 
 
 class Map(ux_harness.LibraryTest):
@@ -16,6 +25,20 @@ class Map(ux_harness.LibraryTest):
             page = self.open('#/map', width=w, height=850, wait='#mapwrap')
             bottom = page.evaluate("document.getElementById('mapwrap').getBoundingClientRect().bottom")
             self.assertGreater(bottom, 850 - 70, f'{w} wide: the map ends {850 - bottom:.0f} px above the window bottom')
+
+    def test_map_opens_where_you_left_it(self):
+        page = self.open('#/map', wait='#mapwrap')
+        self.assertLess(view(page)[2], 6, 'a new profile opens the whole map')
+        page = self.open('#/map?lat=39.74&lon=-104.99&z=13', wait='#mapwrap')
+        page.wait_for_function("location.hash.includes('lon=-104.99000')")
+        page.click('.side a[data-nav=videos]')
+        page.wait_for_selector('#mapwrap', state='detached')
+        page.click('.side a[data-nav=map]')
+        page.wait_for_selector('#mapwrap')
+        lat, lon, z = view(page)
+        self.assertEqual(z, 13)
+        self.assertAlmostEqual(lat, 39.74, delta=0.01)
+        self.assertAlmostEqual(lon, -104.99, delta=0.01)
 
 
 if __name__ == '__main__':
