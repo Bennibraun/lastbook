@@ -149,8 +149,8 @@ const MapView = (() => {
     if (q.get('pin') && isFinite(lat) && isFinite(lon)) st.mark = { lat, lon, name: q.get('pin').slice(0, 80), kind: 'Linked place' };
     const cv = $('mapc');
     st.cv = cv; st.ctx = cv.getContext('2d');
-    get('/ui/geographic-context.json').then(r => r.json()).then(d => { geography = d; draw() }).catch(() => { });
-    get('/ui/world-context.json').then(r => r.json()).then(d => { world = d; draw() }).catch(() => { });
+    get('/ui/geographic-context.json').then(r => r.json()).then(d => { geography = d; if (st) coverage(); draw() }).catch(() => { });
+    get('/ui/world-context.json').then(r => r.json()).then(d => { world = d; if (st) coverage(); draw() }).catch(() => { });
     const ro = new ResizeObserver(() => { draw(); if (st) { clearTimeout(st.resizeTimer); st.resizeTimer = setTimeout(() => loadPins(), 250) } }); ro.observe(cv); st.ro = ro;
     bind(cv);
     $('zin').onclick = () => zoomAt(1, cv.clientWidth / 2, cv.clientHeight / 2);
@@ -227,9 +227,29 @@ const MapView = (() => {
     const b = st.bounds, outside = b && (st.lon < b[0] || st.lon > b[2] || st.lat < b[1] || st.lat > b[3]);
     st.coverNote = n && n.state === 'building' && !inSoCal
       ? `US streets still being converted (${((n.features || 0) / 1e6).toFixed(1)}M roads & features so far) — gaps fill in automatically.`
+      : beyond() ? 'Outside the area this map covers: only coastlines and borders here, no roads, towns or help points.'
       : outside ? 'Outside the area this map details, only main roads, towns and water show.'
       : st.have && !st.have.size && st.z >= 9 ? 'This download has the base map only: main roads, towns and water.' : '';
     statusLine();
+  }
+  // A download's base map has main roads, towns and water for the US (the state outlines, and Puerto Rico's from the world
+  // outline) and its detail within its bounds. True when no part of the view comes within about 25 km of either.
+  function beyond() {
+    if (!st.have || !geography || !world) return false;
+    const m = 0.25, cx = lon2x(st.lon, st.z), cy = lat2y(st.lat, st.z), w = st.cv.clientWidth / 512, h = st.cv.clientHeight / 512;
+    const W = x2lon(cx - w, st.z) - m, E = x2lon(cx + w, st.z) + m, S = y2lat(cy + h, st.z) - m, N = y2lat(cy - h, st.z) + m, b = st.bounds;
+    if (b && b[0] <= E && b[2] >= W && b[1] <= N && b[3] >= S) return false;
+    const corners = [[st.lon, st.lat], [W, S], [W, N], [E, S], [E, N]];
+    return ![...geography.features.filter(f => f.properties.kind === 'state'), ...world.features.filter(f => f.properties.name === 'Puerto Rico')].some(f => {
+      const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      return polys.some(p => p[0].some(([x, y]) => x >= W && x <= E && y >= S && y <= N)) || corners.some(([x, y]) => within(x, y, polys));
+    });
+  }
+  function within(lon, lat, polys) {   // even-odd rule over every ring
+    let n = false;
+    for (const poly of polys) for (const ring of poly)
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [x1, y1] = ring[i], [x2, y2] = ring[j]; if ((y1 > lat) !== (y2 > lat) && lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) n = !n }
+    return n;
   }
   function statusLine(msg) {
     const el = $('mstatus'); if (!el || !st) return;

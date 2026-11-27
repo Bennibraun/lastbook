@@ -3,11 +3,19 @@
 The test library has no map data; where a map response matters it is stubbed with page.route.
     python3 -B app/tests/map_browser.py [--chromium /path/to/chromium]
 """
+import json
 import re
 from urllib.parse import parse_qs
 
 import ux_harness
 from playwright.sync_api import expect
+
+# A base-only download, as server.map_info describes one: no pins and no box of its own
+BASE_ONLY = {'aerial': False, 'layers': [], 'bounds': None, 'detail': False, 'contours': False, 'meta': {},
+             'datasets': [{'label': 'Main roads, towns and water for the whole US (OpenStreetMap, USGS)', 'status': 'Shown at every zoom level'}],
+             'national': {'state': 'complete', 'stage': 'ready', 'features': 1}, 'version': 'n1',
+             'aerial_detail': None, 'aerial_rev': None, 'terrain_circle': None}
+OUTSIDE = 'Outside the area this map covers'
 
 
 def view(page):
@@ -56,6 +64,24 @@ class Map(ux_harness.LibraryTest):
         page.keyboard.press('Escape')
         expect(page.locator('#layers')).to_be_hidden()
         expect(page.locator('#mapwrap')).to_have_class(re.compile(r'\bmax\b'))
+
+
+    def base_only(self, route):
+        """A page showing `route` from a base-only download, whose tiles hold nothing."""
+        page = self.open()
+        page.route('**/api/map/info', lambda r: r.fulfill(content_type='application/json', body=json.dumps(BASE_ONLY)))
+        page.route('**/api/map/tile/**', lambda r: r.fulfill(content_type='application/json', body='{"z":8,"layers":{}}'))
+        page.evaluate('r => { location.hash = r }', route)
+        expect(page.locator('#mdata')).to_contain_text('Main roads')
+        return page
+
+    def test_outside_the_us_a_base_map_says_it_has_nothing_there(self):
+        page = self.base_only('#/map?lat=55.68&lon=12.57&z=8')   # Copenhagen
+        expect(page.locator('#mstatus')).to_contain_text(OUTSIDE)
+        page.evaluate("document.getElementById('mapwrap').dataset.old = '1'; location.hash = '#/map?lat=61.2&lon=-149.9&z=8'")   # Anchorage; the US outlines are loaded now
+        page.wait_for_selector('#mapwrap:not([data-old])')
+        expect(page.locator('#mdata')).to_contain_text('Main roads')
+        expect(page.locator('#mstatus')).not_to_contain_text(OUTSIDE)
 
 
 if __name__ == '__main__':
