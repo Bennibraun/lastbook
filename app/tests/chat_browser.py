@@ -161,6 +161,18 @@ class Chat(ux_harness.LibraryTest):
         self.assert_citations_have_sources(page)
         expect(self.bot(page).locator('.ans-error')).to_have_text('The connection was lost before the answer finished.')
 
+    # 5. A very long question with no model still gets matching pages
+    def test_long_question_without_a_model_shows_pages(self):
+        page = self.ask('water ' * 20000)
+        expect(self.bot(page).locator(':scope > .srccards a.srccard').first).to_be_visible()
+
+    def test_failed_search_without_a_model_says_so(self):
+        page = self.open('#/ask', wait='#chatIn')
+        page.route('**/api/retrieve*', lambda route: route.abort())
+        page.fill('#chatIn', QUESTION)
+        page.press('#chatIn', 'Enter')
+        expect(self.bot(page).locator('.ans-error')).to_contain_text('The library search did not work either.')
+
 
 if __name__ == '__main__':
     ux_harness.main()
