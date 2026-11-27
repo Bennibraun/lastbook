@@ -261,10 +261,11 @@ document.addEventListener('click', e => {
   const h = a.getAttribute('href'), i = h.indexOf('from=');
   if (i > -1 && h.split('?')[0] !== here().split('?')[0]) a.setAttribute('href', h.slice(0, i) + 'from=' + encodeURIComponent(here()));
 }, true);
-// Prefer real history so scroll position and open sections come back exactly (not inside encyclopedia frames).
+// Prefer real history so scroll position and open sections come back exactly (not inside encyclopedia frames or saved pages,
+// whose own links are in the history too).
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-back]');
-  if (a && !location.hash.startsWith('#/wiki/') && navAt > 0 && navStack[navAt - 1] === a.getAttribute('href')) { e.preventDefault(); history.back() }
+  if (a && !location.hash.startsWith('#/wiki/') && !$('#docbody iframe') && navAt > 0 && navStack[navAt - 1] === a.getAttribute('href')) { e.preventDefault(); history.back() }
 });
 function errorBox(e, what) {
   return `<div class="err" role="alert"><b>${esc(what || 'Something went wrong.')}</b><br>${esc(e.message || e)}

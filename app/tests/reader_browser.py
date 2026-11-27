@@ -88,5 +88,17 @@ class Sharp(ux_harness.LibraryTest):
             self.assertGreaterEqual(natural, min(shown * dpr, widest) * 0.95, f'at {dpr}x')
 
 
+class SavedPage(ux_harness.LibraryTest):
+    def test_back_leaves_a_saved_page_after_following_its_links(self):
+        page = self.open('#/search?q=lifting', width=390, height=844)
+        page.locator('main a[href^="#/read/saved"]').first.click()
+        frame = page.frame_locator('#docbody iframe')
+        for name in 'bc':
+            frame.locator('a').click()
+            expect(frame.locator('h1')).to_have_text('Saved page ' + name)
+        page.locator('main a[data-back]').click()
+        page.wait_for_function('location.hash.startsWith("#/search")')
+
+
 if __name__ == '__main__':
     ux_harness.main()
