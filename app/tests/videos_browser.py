@@ -31,6 +31,19 @@ class Videos(ux_harness.LibraryTest):
         page.wait_for_function('() => !document.querySelector("#vid").paused && document.querySelector("#vid").currentTime > 0.5')
         self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
 
+    def test_a_continue_watching_card_opens_with_its_resume_offer(self):
+        stopped = {'video-2': STOPPED(12), 'video-3': STOPPED(133), 'video-4': STOPPED(81)}
+        page = self.open('#/videos', storage={'sg.vprog': stopped})
+        page.wait_for_selector('#vrows .rail')
+        cards = set(page.eval_on_selector_all('#vrows .vcard', 'cs => cs.filter(c => /^Resume at/.test(c.querySelector(".vm").textContent))'
+                                                              '.map(c => decodeURIComponent(c.getAttribute("href").split("?")[0].slice(8)))'))
+        offers = set()
+        for vid in stopped:
+            if self.watching(vid, storage={'sg.vprog': stopped}).locator('#resume').count():
+                offers.add(vid)
+        self.assertIn('video-4', offers)
+        self.assertEqual(cards, offers)
+
 
 if __name__ == '__main__':
     ux_harness.main()
