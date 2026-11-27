@@ -2,6 +2,8 @@
 
     python3 -B app/tests/reader_browser.py [--chromium /path/to/chromium]
 """
+import io
+
 import ux_harness
 from playwright.sync_api import expect
 
@@ -98,6 +100,19 @@ class SavedPage(ux_harness.LibraryTest):
             expect(frame.locator('h1')).to_have_text('Saved page ' + name)
         page.locator('main a[data-back]').click()
         page.wait_for_function('location.hash.startsWith("#/search")')
+
+
+class Print(ux_harness.LibraryTest):
+    def test_one_page_prints_on_one_sheet(self):
+        import pypdfium2
+        page = self.open('#/read/manual?p=3')
+        page.wait_for_function('(i => i && i.complete && i.naturalWidth)(document.querySelector("img.pageimg"))')
+        page.emulate_media(media='print')
+        pdf = pypdfium2.PdfDocument(io.BytesIO(page.pdf(format='A4')))
+        try:
+            self.assertEqual(len(pdf), 1)
+        finally:
+            pdf.close()
 
 
 if __name__ == '__main__':
