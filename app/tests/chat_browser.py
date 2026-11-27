@@ -138,6 +138,29 @@ class Chat(ux_harness.LibraryTest):
         expect(self.bot(page).locator('.ans-actions')).to_be_visible()
         expect(page.locator('#sendBtn')).to_have_attribute('aria-label', 'Send')
 
+    # 4. An answer cut off by an error keeps its sources
+    def assert_citations_have_sources(self, page):
+        bot = self.bot(page)
+        expect(bot.locator('.ans-actions')).to_be_visible()
+        expect(bot.locator('h3.srch')).to_have_text('Sources (2)')
+        keys = bot.locator('a.cite').evaluate_all('as => as.map(a => a.dataset.key)')
+        self.assertTrue(keys)
+        for k in set(keys):
+            expect(bot.locator(f'#src-{k}')).to_have_count(1)
+        expect(bot).not_to_contain_text('Stopped.')
+
+    def test_answer_cut_off_by_an_error_keeps_its_sources(self):
+        self.online(lines=4, end='internal')
+        page = self.ask()
+        self.assert_citations_have_sources(page)
+        expect(self.bot(page).locator('.ans-error')).to_contain_text('internal error')
+
+    def test_lost_connection_is_said_plainly(self):
+        self.online(lines=4, end='reset')
+        page = self.ask()
+        self.assert_citations_have_sources(page)
+        expect(self.bot(page).locator('.ans-error')).to_have_text('The connection was lost before the answer finished.')
+
 
 if __name__ == '__main__':
     ux_harness.main()

@@ -576,15 +576,13 @@ const Chat = (() => {
     } catch (e) {
       if (e.name === 'AbortError') { m.stopped = true; if (!m.content) m.error = 'Stopped.' }
       else if (e.offline || /model_unavailable/.test(e.message)) { m.offline = true; m.error = e.why || 'The local assistant model isn’t running right now.'; await fallback(m, text) }
-      else m.error = e.message || 'Something went wrong.';
+      else m.error = e instanceof TypeError ? 'The connection was lost before the answer finished.' : e.message || 'Something went wrong.';   // the browser's own words ("network error") say nothing to the person
     }
     m.running = false; delete m.state;
-    if (m.stopped && m.content) {
-      m.content += '\n\n(Stopped.)';
-      // The `done` event never arrives, so `cited` would be empty and the finished view
-      // would say the answer is unverified. Keep the sources already received.
-      if (m.cited == null && (m.sources || []).length) m.cited = m.sources;
-    }
+    if (m.stopped && m.content) m.content += '\n\n(Stopped.)';
+    // Stopped or cut off by an error, the `done` event never arrives, so `cited` would be empty and the finished view
+    // would say the answer is unverified. Keep the sources already received.
+    if (m.content && m.cited == null && (m.sources || []).length) m.cited = m.sources;
     live[c.id].running = false;
     c.updated = Date.now(); persist();
     if (cur === c) { updateBot(idx); setBusy(false); scrollEnd(); const t = $('#chatIn'); if (t && matchMedia('(hover:hover)').matches) t.focus({ preventScroll: true }) }
