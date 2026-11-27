@@ -38,6 +38,22 @@ class Results(ux_harness.LibraryTest):
             expect(page.locator('#sres')).to_have_text('Searching…')
         expect(page.locator('#sres .empty')).to_contain_text('No results for “zzqxv”')
 
+    def test_results_are_announced(self):
+        page = self.open('#/search')
+        status = page.locator('main [role=status]')
+        page.fill('#searchQ', 'zzqxv')
+        page.press('#searchQ', 'Enter')
+        expect(status).to_have_text('No results for “zzqxv”')
+        page.fill('#searchQ', 'boil water')
+        page.press('#searchQ', 'Enter')
+        expect(status).to_have_text('Results for “boil water”')
+
+    def test_the_chosen_kind_is_marked_current(self):
+        page = self.open('#/search?q=water&kind=video')
+        expect(page.locator('#kinds a[aria-current="true"]')).to_have_count(1)
+        expect(page.locator('#kinds a[aria-current="true"]')).to_have_attribute('data-kind', 'video')
+        expect(page.locator('#kinds a[aria-pressed]')).to_have_count(0)
+
 
 class Toolbar(ux_harness.LibraryTest):
     def test_typing_in_the_toolbar_survives_a_page_finishing(self):

@@ -1253,8 +1253,8 @@ async function searchPage(q, kind) {
   const kinds = [['all', 'Everything'], ['read', 'Manuals & pages'], ['video', 'Videos'], ['wiki', 'Encyclopedias']];
   main.innerHTML = `<h1>${q ? 'Results' : 'Search'}</h1>
   ${searchBox('searchQ', q, 'Describe it in everyday words')}
-  <div class="chips" role="group" aria-label="Show" style="margin-top:12px" id="kinds">${kinds.map(([k, l]) => `<a class="chip ${k === kind ? 'on' : ''}" aria-pressed="${k === kind}" data-kind="${k}" href="#/search?q=${encodeURIComponent(q)}&kind=${k}">${l}</a>`).join('')}</div>
-  <div id="sask"></div><div id="sout"></div>`;
+  <div class="chips" role="group" aria-label="Show" style="margin-top:12px" id="kinds">${kinds.map(([k, l]) => `<a class="chip ${k === kind ? 'on' : ''}" ${k === kind ? 'aria-current="true" ' : ''}data-kind="${k}" href="#/search?q=${encodeURIComponent(q)}&kind=${k}">${l}</a>`).join('')}</div>
+  <div id="sask"></div><div id="sout"></div><p class="sr" role="status" id="sstat"></p>`;
   i18n?.apply(main);
   const input = $('#searchQ');
   $('#searchQF').addEventListener('submit', e => { e.preventDefault(); input.blur(); go(input.value.trim(), true) });
@@ -1282,6 +1282,7 @@ function askOffer(q) {
 }
 async function results(q, kind) {
   const seq = ++searchSeq, out = $('#sout');
+  $('#sstat').textContent = '';   // a screen reader hears the next search's outcome, even when it is the same words
   if (!q) {
     out.innerHTML = `<p class="muted" style="margin-top:18px">Use the words you’d use with a friend. For example:</p><div class="chips wrapchips">${['clean drinking water', 'broken leg', 'carbon monoxide', 'keep food cold', 'ham radio license', 'plant potatoes', 'sharpen a knife', 'diarrhea in a child'].map(x => `<a class="chip" href="#/search?q=${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>`;
     return;
@@ -1289,7 +1290,8 @@ async function results(q, kind) {
   const g = kind === 'all' ? topicMatches(q) : [];
   out.innerHTML = `${g.length ? `<h2>Start with a guide</h2>${g.map(({ t, c }) => `<a class="ghit" href="#/t/${t.id}${c ? '/' + c.id : ''}" ${tcStyle(t.id)}><span class="ico">${ico(t.id)}</span><span><b>${esc(SHORT[t.id] || t.title)}${c ? ' — ' + esc(c.label) : ''}</b><small>Picked pages with exact page numbers and safety limits</small></span></a>`).join('')}` : ''}
     <div id="spass"></div><div id="svid"></div><div id="sres"></div><div id="szim"></div>`;
-  if (kind === 'wiki') return zimResults(q, $('#szim'), 40);
+  const said = any => { if (seq === searchSeq) $('#sstat').textContent = (any ? 'Results for “' : 'No results for “') + q + '”' };
+  if (kind === 'wiki') return said(await zimResults(q, $('#szim'), 40));
   // Each part answers whether it found anything; "nothing matched" shows once, only when none did.
   const parts = kind === 'all' || kind === 'read' ? [passages(q, seq)] : [];
   // Each part shows as soon as it answers: the video search can take much longer than the rest.
@@ -1313,6 +1315,7 @@ async function results(q, kind) {
   }).catch(() => false), zimResults(q, $('#szim'), 6, 'In the encyclopedias'));
   const any = (await Promise.all(parts)).some(Boolean);
   if (seq !== searchSeq) return;
+  said(g.length || any);
   if (!g.length && !any) { $('#sres').innerHTML = emptySearch(q); offerNote(q) }
   else $('.loading', $('#sres'))?.remove();
 }
