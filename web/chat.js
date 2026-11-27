@@ -88,7 +88,7 @@ const Chat = (() => {
         </form>
         <div class="ask-more" id="askMore" hidden></div>
       </section></div>`;
-    renderSide(); renderCtx(); renderLog();
+    renderSide(); renderCtx(); renderLog(); setBusy(!!busy());   // back on a chat whose answer is still being written: its Stop button
     const ta = $('#chatIn');
     ta.addEventListener('input', autosize);
     ta.addEventListener('keydown', e => {

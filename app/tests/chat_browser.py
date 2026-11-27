@@ -124,6 +124,20 @@ class Chat(ux_harness.LibraryTest):
         saved = page.evaluate("JSON.parse(localStorage.getItem('sg.chats'))[0].messages[1]")
         self.assertGreaterEqual(len(saved.get('fallback') or []), 1)
 
+    # 3. Coming back to a chat while its answer is written
+    def test_returning_mid_answer_shows_stop(self):
+        self.online(lines=30)
+        page = self.ask()
+        expect(self.bot(page).locator('.answer')).to_contain_text('Step 1')
+        chat = page.evaluate('location.hash')
+        page.evaluate("location.hash = '#/guides'")
+        expect(page.locator('#chatIn')).to_have_count(0)
+        page.evaluate(f'location.hash = {json.dumps(chat)}')
+        expect(page.locator('#sendBtn')).to_have_attribute('aria-label', 'Stop the answer')
+        expect(page.locator('#sendBtn')).to_have_class('sendbtn stop')
+        expect(self.bot(page).locator('.ans-actions')).to_be_visible()
+        expect(page.locator('#sendBtn')).to_have_attribute('aria-label', 'Send')
+
 
 if __name__ == '__main__':
     ux_harness.main()
