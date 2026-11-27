@@ -110,6 +110,20 @@ class Chat(ux_harness.LibraryTest):
         page.press('#chatIn', 'Escape')
         expect(self.bot(page)).to_contain_text('(Stopped.)')
 
+    # 2. The model fails: the matching pages are shown when the answer ends, and kept
+    def test_model_failure_shows_and_keeps_matching_pages(self):
+        self.online(end='unavailable')
+        page = self.open('#/ask', wait='#chatIn')
+        self.delay(page, '**/api/retrieve*', 1)
+        self.addCleanup(page.unroute_all, behavior='ignoreErrors')
+        page.fill('#chatIn', QUESTION)
+        page.press('#chatIn', 'Enter')
+        expect(self.bot(page).locator('.ans-error')).to_contain_text('Here are the pages that best match your question')
+        expect(page.locator('#sendBtn')).to_have_attribute('aria-label', 'Send')   # the answer has ended
+        self.assertGreaterEqual(self.bot(page).locator(':scope > .srccards a.srccard').count(), 1)
+        saved = page.evaluate("JSON.parse(localStorage.getItem('sg.chats'))[0].messages[1]")
+        self.assertGreaterEqual(len(saved.get('fallback') or []), 1)
+
 
 if __name__ == '__main__':
     ux_harness.main()
