@@ -78,6 +78,28 @@ class ComingBack(ux_harness.LibraryTest):
                 self.assertGreater(page.evaluate('scrollY'), 200)
                 self.assertLess(abs(page.evaluate('document.getElementById("c-bleeding").getBoundingClientRect().top')), 120)
 
+    def test_back_and_reload_keep_shown_warnings_open(self):
+        for size in (PHONE, WIDE):
+            with self.subTest(width=size['width']):
+                page = self.open('#/videos', **size)
+                go(page, '#/t/hurt')
+                page.click('.limits summary:has-text("Show all")')
+                more = page.locator('.limits details')
+                expect(more).to_have_attribute('open', '')
+                link = more.locator('.lim-src a').last
+                link.evaluate('a => a.scrollIntoView({ block: "center" })')
+                y0 = page.evaluate(SETTLED)
+                tap(page, link)
+                page.wait_for_selector('main .rtitle')
+                page.go_back()
+                page.wait_for_selector('.limits details')
+                expect(more).to_have_attribute('open', '')
+                self.assertLessEqual(abs(page.evaluate(SETTLED) - y0), 2)
+                page.reload()
+                page.wait_for_selector('.limits details')
+                expect(more).to_have_attribute('open', '')
+                self.assertLessEqual(abs(page.evaluate(SETTLED) - y0), 2)
+
 
 if __name__ == '__main__':
     ux_harness.main()

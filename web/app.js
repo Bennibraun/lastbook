@@ -292,6 +292,10 @@ try { history.scrollRestoration = 'manual' } catch { }   // the page restores it
 let current = null;
 window.addEventListener('scroll', () => { if (current && !$('#wframe')) scrolls[current] = scrollY }, { passive: true });   // an article scrolls in its frame, which keeps its own place (wiki)
 window.addEventListener('pagehide', () => { try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { } });
+// The sections (details) each page had open, in page order, so Back and a reload open them again before the place is restored
+const opened = JSON.parse(sessionStorage.getItem('sg.opened') || '{}');
+const keepOpened = () => { if (current) opened[current] = $$('details', main).map(d => d.open); try { sessionStorage.setItem('sg.opened', JSON.stringify(opened)) } catch { } };
+window.addEventListener('pagehide', keepOpened);
 function parse() {
   const h = here().slice(1) || '/';
   const [path, qs] = h.split('?');
@@ -308,6 +312,7 @@ async function route() {
   const h = here();
   const wf = $('#wframe'), wd = wf && wf.contentDocument;
   if (current) { if (!wf) scrolls[current] = scrollY; else if (wd && wd.readyState === 'complete') scrolls[current] = wf.contentWindow.scrollY }   // an article's place is its frame's
+  keepOpened();
   const at = history.state && history.state.lb;
   if (typeof at === 'number') { navAt = at; navEnd = Math.max(navEnd, at) }   // back, forward, or a reload
   else {
@@ -357,6 +362,7 @@ async function route() {
     else notFound();
     if (stale(seq)) return;   // a newer page has been opened meanwhile: it does the rest
   } catch (e) { if (stale(seq)) return; setTitle(''); document.body.className = 'v-error'; main.innerHTML = emptyState('warn', 'This page could not be opened', e.message || e) }   // v-error: not a reading page, so a phone keeps its tab bar
+  if (y != null && opened[h]) $$('details', main).forEach((d, i) => { if (i in opened[h]) d.open = opened[h][i] });
   translateRendered(); wireRails(); dock(); barState();
   $('#topQ').value = '';
   const big = $('main h1'); if (big) h1seen.observe(big);
