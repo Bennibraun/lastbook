@@ -134,7 +134,7 @@ const MapView = (() => {
       const w = $('mapwrap'); if (!w) return;
       const top = w.getBoundingClientRect().top + scrollY, tb = document.querySelector('.tabbar'), beside = tools.getBoundingClientRect().top < w.getBoundingClientRect().bottom;
       main.style.setProperty('--map-top', Math.round(top) + 'px');
-      main.style.setProperty('--map-bottom', (beside ? parseFloat(getComputedStyle(main).paddingBottom) + parseFloat(getComputedStyle(document.body).paddingBottom) : (tb && tb.offsetParent ? tb.offsetHeight : 0) + 16) + 'px');
+      main.style.setProperty('--map-bottom', (beside ? parseFloat(getComputedStyle(main).paddingBottom) + parseFloat(getComputedStyle(document.body).paddingBottom) : (tb && tb.getClientRects().length ? tb.offsetHeight : 0) + 16) + 'px');
     };
     fitMap(); window.onresize = fitMap;   // the router clears window.onresize on the next page
     // The tools column scrolls on its own when it is taller than the map, and fades at an edge with more past it, as the chat list does
