@@ -137,7 +137,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .top-search input::-webkit-search-cancel-button{opacity:.6}
 .top-search button{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;background:transparent;color:var(--ink3);display:grid;place-items:center;pointer-events:none}
 .top-search button svg{width:16px;height:16px}
-.plat-mac .top-search input{border:0;border-radius:999px}   /* the capsule field of macOS 26 */
+.plat-mac .top-search input{border:0;border-radius:var(--r2)}   /* match the standard input/control corner radius across mobile and desktop while filter chips stay pill-rounded */
 .plat-mac .top-search input:focus{box-shadow:0 0 0 3px var(--focus)}   /* the field's only focus mark, so at full strength: 3:1 or more against the toolbar (#237) */
 .plat-win .top-search input{height:34px}
 .plat-win .top-search input:focus{background:var(--paper);border-bottom:2px solid var(--sel)}
