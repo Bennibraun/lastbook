@@ -175,20 +175,38 @@ class ToolbarSearchFocus(unittest.TestCase):
 
 class DarkThemeCascade(unittest.TestCase):
     def test_dark_mode_tokens_preserve_platform_semantic_cascade(self):
-        """[data-theme="dark"] must keep (0,1,0) specificity so .plat-mac semantic colours and html.plat-win still win."""
+        """[data-theme="dark"] and its no-JS system fallback must keep (0,1,0) specificity so .plat-mac semantic colours and html.plat-win still win."""
         s = Sheet()
         self.assertNotIn(':root[data-theme="dark"]', s.css)
         root_at = s.css.index(':root{')
+        light_at = s.css.index('\n[data-theme="light"]{')
         dark_at = s.css.index('\n[data-theme="dark"]{')
+        sys_dark_at = s.css.index('@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){')
         mac_at = s.css.index('@supports (color:-apple-system-label){.plat-mac{')
         win_at = s.css.index('html.plat-win{')
         win_dark_at = s.css.index('html.plat-win[data-theme="dark"]{')
-        self.assertLess(root_at, dark_at)
-        self.assertLess(dark_at, mac_at)
+        win_sys_dark_at = s.css.index('@media (prefers-color-scheme:dark){html.plat-win:where(:not([data-theme="light"])){')
+        self.assertLess(root_at, light_at)
+        self.assertLess(light_at, dark_at)
+        self.assertLess(dark_at, sys_dark_at)
+        self.assertLess(sys_dark_at, mac_at)
         self.assertLess(mac_at, win_at)
         self.assertLess(win_at, win_dark_at)
-        self.assertIn('color-scheme:light', s.css[root_at:s.css.index('}', root_at)])
+        self.assertLess(win_dark_at, win_sys_dark_at)
+        self.assertIn('color-scheme:light dark', s.css[root_at:s.css.index('}', root_at)])
+        self.assertIn('color-scheme:light', s.css[light_at:s.css.index('}', light_at)])
         self.assertIn('color-scheme:dark', s.css[dark_at:s.css.index('}', dark_at)])
+        self.assertIn('color-scheme:dark', s.css[sys_dark_at:s.css.index('}', sys_dark_at)])
+        self.assertEqual(
+            s.tokens('\n[data-theme="dark"]{'),
+            s.tokens('@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){'),
+        )
+        self.assertEqual(
+            s.tokens('html.plat-win[data-theme="dark"]{'),
+            s.tokens('@media (prefers-color-scheme:dark){html.plat-win:where(:not([data-theme="light"])){'),
+        )
+        for sel in ('.skill .steps', '.step::before', '.step.done::before'):
+            self.assertIn(':root:where(:not([data-theme="light"])) ' + sel, s.dark)
 
 
 if __name__ == '__main__':

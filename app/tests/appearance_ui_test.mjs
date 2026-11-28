@@ -185,11 +185,22 @@ function run(saved, dark, blocked = false, withFrame = false, withAppController 
   assert.equal(setupBlocked.context.document.documentElement.dataset.theme, 'light');
 }
 
-// Dark-mode semantic colour cascade, custom chevron, and mobile compact icon+chevron styling in app.css.
+// Missing appearance.js bootstrap does not crash app.js; CSS prefers-color-scheme fallback takes over cleanly.
+{
+  const ctx = { document: { querySelector: () => null }, $: () => null, toast() {} };
+  vm.createContext(ctx);
+  assert.doesNotThrow(() => vm.runInContext(controller + '\nappearanceControls();', ctx));
+}
+
+// Dark-mode semantic colour cascade, no-JS dark-system fallback, custom chevron, and mobile compact icon+chevron styling in app.css.
 assert.equal(css.includes(':root[data-theme="dark"]'), false, 'dark tokens must not outweigh .plat-mac');
-assert(css.indexOf('\n[data-theme="dark"]{') < css.indexOf('@supports (color:-apple-system-label){.plat-mac{'), 'Mac semantic tokens follow dark defaults');
+assert(css.includes('[data-theme="light"]{color-scheme:light}'), 'explicit light pins color-scheme:light on dark OS');
+const sysDarkAt = css.indexOf('@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){');
+assert(sysDarkAt > css.indexOf('\n[data-theme="dark"]{'), 'no-JS dark fallback follows explicit dark tokens');
+assert(sysDarkAt < css.indexOf('@supports (color:-apple-system-label){.plat-mac{'), 'Mac semantic tokens follow no-JS dark fallback');
 assert(css.indexOf('\n[data-theme="dark"]{') < css.indexOf('html.plat-win{'), 'Windows tokens follow dark defaults');
 assert(css.indexOf('html.plat-win{') < css.indexOf('html.plat-win[data-theme="dark"]{'), 'Windows dark tokens follow Windows light');
+assert(css.indexOf('html.plat-win[data-theme="dark"]{') < css.indexOf('@media (prefers-color-scheme:dark){html.plat-win:where(:not([data-theme="light"])){'), 'Windows no-JS dark fallback follows Windows dark tokens');
 assert.match(css, /label\.appearance\{/, 'label.appearance styles desktop and setup controls');
 assert.match(css, /@media \(forced-colors:none\)\{[\s\S]*label\.appearance::after/, 'custom chevron preserves forced-colors fallback');
 assert.match(css, /@media \(max-width:639px\) and \(forced-colors:active\)\{[\s\S]*\.top-appearance/, 'mobile icon trigger preserves forced-colors visibility');

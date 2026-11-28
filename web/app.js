@@ -14,7 +14,7 @@ if (IN_WINDOW && window.LBUpdate) LBUpdate.watch($('#sideUpdate'));   // the opt
 $('.skip').addEventListener('click', e => { e.preventDefault(); main.focus() });
 
 /* Appearance stays on this device; the shared initializer also covers setup/manage. */
-function appearanceControls(root = document) { Appearance.controls(root) }
+function appearanceControls(root = document) { if (typeof Appearance !== 'undefined') Appearance.controls(root) }
 function syncWikiTheme() {
   const wf = typeof $ === 'function' ? $('#wframe') : document.querySelector?.('#wframe');
   if (!wf) return;
@@ -23,9 +23,11 @@ function syncWikiTheme() {
     if (fd && fd.documentElement && typeof lookOf === 'function') lookOf(fd);
   } catch { }
 }
-Appearance.onChange(syncWikiTheme);
-Appearance.setSaveErrorHandler(() => toast('Appearance changed for this visit. This browser could not save it.'));
-appearanceControls();
+if (typeof Appearance !== 'undefined') {
+  Appearance.onChange(syncWikiTheme);
+  Appearance.setSaveErrorHandler(() => toast('Appearance changed for this visit. This browser could not save it.'));
+  appearanceControls();
+}
 
 /* ---------------------------------------------------------------- icons -- */
 const I = {
