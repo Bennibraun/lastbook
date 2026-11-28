@@ -3,6 +3,7 @@
 Lastbook is a community built and maintained offline survival library for Mac, Windows and Linux. Point your AI to our repo and contribute to humanity's survival. It puts manuals, videos, encyclopedias, an offline map and
 short practical guides on one computer. After setup, it works offline. The desktop sidebar opens Videos, Map and Chat.
 Chat answers questions using the library, including the offline encyclopedias when they are present, and links to its sources.
+Choose **Appearance** in the sidebar, phone header, or setup page for System, Light or Dark.
 
 Website: <https://lastbook.org>. Contact: hello@lastbook.org.
 
