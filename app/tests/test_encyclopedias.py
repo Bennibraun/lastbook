@@ -411,5 +411,27 @@ class ChatTools(unittest.TestCase):
         self.assertIn('read_encyclopedia', assistant.SYSTEM)
 
 
+class SeveralFiles(unittest.TestCase):
+    """Files are searched in name order, and appropedia sorts before mdwiki and wikipedia."""
+
+    def setUp(self):
+        many = {f'Cholera_{n}': Entry(f'Cholera {n}', CHOLERA, path=f'Cholera_{n}') for n in range(8)}
+        self.archives = [('appropedia_en_all_maxi_2025-11.zim', Archive(many, index={'cholera': list(many)})),
+                         (ZIM, mdwiki())]
+
+    def test_one_file_does_not_use_up_the_limit(self):
+        hits = encyclopedias.search('cholera', archives=self.archives, search_paths=search_paths, limit=4)
+        self.assertEqual(len(hits), 4)
+        self.assertIn(ZIM, [h['zim'] for h in hits])
+
+    def test_a_damaged_file_does_not_hide_the_others(self):
+        class Broken(Archive):
+            def get_entry_by_path(self, p):
+                raise RuntimeError('damaged')
+        archives = [('appropedia_en_all_maxi_2025-11.zim', Broken({}, index={'cholera': ['Cholera']})), (ZIM, mdwiki())]
+        hits = encyclopedias.search('cholera', archives=archives, search_paths=search_paths)
+        self.assertEqual([h['zim'] for h in hits], [ZIM])
+
+
 if __name__ == '__main__':
     unittest.main()
