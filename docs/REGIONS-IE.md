@@ -222,12 +222,13 @@ attribution statements are not quoted here.
   - Overture has no Irish or UK addresses (opened, 41 countries listed).
   - The Eircode database is "available through a licence agreement" (eircode.ie, opened); no open licence was found.
   - OSNI's Pointer address database appears to be a paid, annually licensed product (search only).
-  - Ordnance Survey's products cover Great Britain only, **verified by downloading them on 29 November 2026** rather
-    than reading their pages. Code-Point Open holds 120 postcode areas and 1,749,385 postcodes, with no `bt` file and
-    zero rows beginning `BT`; OS Open Names holds 3,050,396 records, every one carrying a country tag, of which exactly
-    zero are Northern Ireland (England 2,551,418, Scotland 337,109, Wales 161,869). The OS Downloads catalogue offers no
-    Northern Ireland area for either product. Both are OGL v3 and may be redistributed with the attribution statements
-    their `Doc/licence.txt` files name (OS, Royal Mail and National Statistics). Receipt: #553.
+  - **The two OS products checked here** cover Great Britain only, **verified by downloading them on 29 November 2026**
+    rather than reading their pages. Code-Point Open holds 120 postcode areas and 1,749,385 postcodes, with no `bt` file
+    and zero rows beginning `BT`; OS Open Names holds 3,050,396 records, every one carrying a country tag, of which
+    exactly zero are Northern Ireland (England 2,551,418, Scotland 337,109, Wales 161,869). The OS Downloads catalogue
+    offers no Northern Ireland area for either. This says nothing about OS's other products, including the paid
+    Code-Point named below. Both of these are OGL v3 and may be redistributed with the attribution statements their
+    `Doc/licence.txt` files name (OS, Royal Mail and National Statistics). Receipt: #553.
   - ONS's postcode products say postcodes starting "BT" "need a separate licence for commercial use direct from Land and
     Property Services" (ONS licences page, opened).
 - **A candidate source for Northern Ireland's postcodes: the ONS Postcode Directory.** ONS publishes a UK-wide
@@ -245,13 +246,11 @@ attribution statements are not quoted here.
   Services. We only issue a Northern Ireland End User Licence (for internal business use only) with the data." Its free
   re-use grant is expressly "not including logos or Northern Ireland data".
 
-  So three things are true at once and have to be kept apart: the hosted table shows the `BT` rows **exist**; the OGL
-  covers the postcode products **excluding** the Northern Ireland data; and **permission to distribute** `BT` rows in a
-  pack people may copy for each other is **pending** the Northern Ireland terms. The limit is not about whether Lastbook
-  charges — the licence ONS issues for that data is described as for internal business use only. The terms file inside
-  an ONSPD download was not read here, because the hosted table has no such file, so the position should be settled with
-  Land and Property Services or the maintainers before a pack ships those rows. Until then this page records a candidate,
-  not an available source.
+  So the things that have to be kept apart are: the hosted table shows the `BT` rows **exist**; ONS's page describes
+  **separate Northern Ireland terms** and does not itself grant redistribution of these rows. Whether permission exists,
+  under which terms, and whether some other licence covers them are **left open** here. Two documents that would bear on
+  it were not read: the terms file inside an ONSPD download, and the separate Northern Ireland licence ONS's page points
+  to. Until they are, this page records a candidate, not an available source.
 - **Where this meets the United Kingdom proposal.** [#103](https://github.com/Immortal-Protocols/lastbook/pull/103)
   proposes Northern Ireland as a region of its own, `GB-NIR`, with Great Britain's regions; this proposal puts it
   inside one island-wide region instead. The two are not reconciled, and the choice is the maintainers'. It also
