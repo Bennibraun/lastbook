@@ -64,14 +64,15 @@ that reads them as UTF-8 will mangle the attribution line it is copying.
 >
 > Contains National Statistics data © Crown copyright and database right 2026
 
-Three things in that text bear on a pack:
+Three things in that text are worth recording:
 
 - **The licence is OGL v3.** `https://os.uk/opendata/licence` redirects (HTTP 200 at the end) to
   `https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/`. The OGL v3 text there allows the user to
   "adapt the Information" and to "exploit the Information commercially and non-commercially for example, by combining it
   with other Information, or by including it in your own product or application", on condition of the attribution
-  statement. Redistribution inside a free offline pack is therefore permitted, which is the question this receipt exists
-  to answer.
+  statement. That is what the licence the archive ships with says. **Whether a particular published pack meets those
+  terms is a separate check, and this receipt does not make it**: it records the licence and the wording, not a decision
+  about any pack.
 - **Three attribution lines are required, not one.** Both products carry Royal Mail data and National Statistics data as
   well as OS data. A pack credit that says only "Contains OS data © Crown copyright and database right" does not meet
   what the file asks for.
@@ -92,7 +93,7 @@ Three independent checks, all agreeing:
    totals in `Doc/metadata.txt` exactly. There is no `Data/CSV/bt.csv`, and nor are `gy.csv`, `je.csv` or `im.csv`
    present, so the Crown Dependencies are absent too. A scan of all 120 data CSVs for a postcode beginning `BT` returns **0**
    rows.
-3. **Open Names' own contents.** 3,050,396 records across 820 CSVs, and **every record** carries a
+3. **Open Names' own contents.** 3,050,396 records across the 819 data CSVs under `Data/`, and **every record** carries a
    `…/id/country/<name>` tag — there are 0 records without one. They break down as England 2,551,418, Scotland 337,109,
    Wales 161,869, which sums to the total. A search for `country/northern-ireland` across all 820 files returns **0**.
 
@@ -179,7 +180,7 @@ index". These are the two source figures, measured here rather than estimated:
 | | Compressed (as downloaded) | Installed (unpacked) | Files |
 |---|---|---|---|
 | Code-Point Open, CSV | 14,470,875 B (13.8 MiB) | 162,875,101 B (155.3 MiB) | 120 data CSVs, plus a header CSV under `Doc/` |
-| OS Open Names, CSV | 103,312,081 B (98.5 MiB) | 1,808,148,149 B (1.68 GiB) | 820 CSVs |
+| OS Open Names, CSV | 103,312,081 B (98.5 MiB) | 1,808,148,149 B (1.68 GiB) | 819 data CSVs, plus a header CSV under `Doc/` |
 
 A pack would not ship these files as they stand — an address index keeps a subset — so these are input sizes, not pack
 sizes. The Open Names figure is the one to watch: unpacked it is larger than most US state maps.
