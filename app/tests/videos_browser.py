@@ -47,12 +47,27 @@ class Videos(ux_harness.LibraryTest):
         self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
         # a place picked on the player answers the offer too, even in the first second: Play then plays from there
         page = self.watching(storage={'sg.vprog': {'video-1': STOPPED(81)}})
+        page.wait_for_function('() => document.querySelector("#vid").readyState >= 1')   # a seek on the player's bar: the video has its length
         page.evaluate('() => { document.querySelector("#vid").currentTime = 0.5 }')
         expect(page.locator('#resume')).to_have_count(0)
         page.click('#vid')
         page.wait_for_function('() => !document.querySelector("#vid").paused')
         page.wait_for_timeout(500)
         self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
+
+    def test_a_transcript_line_picked_before_the_video_has_loaded_plays_from_there(self):
+        page = self.open('#/videos', storage={'sg.vprog': {'video-1': STOPPED(81)}})
+        self.delay(page, '**/*.webm', 2)   # the file comes slowly: the player doesn't know its length yet
+        page.evaluate('location.hash = "#/watch/video-1"')
+        page.wait_for_selector('#cues .cue')
+        page.evaluate('() => { document.querySelector("#vid").muted = true }')
+        expect(page.locator('#resume')).to_be_visible()
+        self.assertEqual(page.evaluate('() => document.querySelector("#vid").readyState'), 0)
+        page.locator('#cues .cue').first.click()   # 0:00
+        page.wait_for_function('() => !document.querySelector("#vid").paused && document.querySelector("#vid").readyState >= 1', timeout=8000)
+        page.wait_for_timeout(800)
+        self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
+        expect(page.locator('#resume')).to_have_count(0)
 
     def test_a_continue_watching_card_opens_with_its_resume_offer(self):
         stopped = {'video-2': STOPPED(12), 'video-3': STOPPED(133), 'video-4': STOPPED(81)}

@@ -812,7 +812,8 @@ async function watch(id, t, from) {
   draw('');
   let typing;   // redraw once typing stops, not on every key: a long transcript takes a moment to draw
   $('#cueQ').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => draw(e.target.value.trim()), 150) });
-  box.addEventListener('click', e => { const b = e.target.closest('.cue'); if (b && b.dataset.t !== '') { vid.currentTime = +b.dataset.t; vid.play().catch(() => { }); if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }) } });
+  // a line picked in the transcript answers the Resume offer at once: before the video knows its length, play comes before seeking
+  box.addEventListener('click', e => { const b = e.target.closest('.cue'); if (b && b.dataset.t !== '') { $('#resume')?.remove(); vid.currentTime = +b.dataset.t; vid.play().catch(() => { }); if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }) } });
   let lastOn = null;
   const follow = c => {   // scroll the list only: scrollIntoView would also scroll the page back up to the panel
     const r = c.getBoundingClientRect(), b = box.getBoundingClientRect();
