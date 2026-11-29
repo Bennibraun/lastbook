@@ -1903,6 +1903,9 @@ def _keep_unpacked(work, note):
     except OSError:     # something in it is still open: set aside only the person's files, and drop the rest so none is reused
         stuck = _set_aside(staged, kept)     # what could not move is the last copy: it stays where it is, and the message says so
         blocked = _drop_except(staged, stuck)       # #86's note goes too: a file still open stops the next job instead of being reused
+        if any(p.exists() for p in (kept / DATA_NAME / part for part in _PERSONS_FILES)):
+            # Before the clauses below, which name what stayed in `staged`: what the message placed there has moved.
+            note['error'] = str(note['error']).replace(str(staged / DATA_NAME), str(kept / DATA_NAME))
         if stuck:
             note['error'] = str(note['error']) + ' Your files could not be moved and are still in ' + ', '.join(map(str, stuck)) + '.'
         if blocked:

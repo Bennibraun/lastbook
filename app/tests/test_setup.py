@@ -2307,6 +2307,27 @@ class Switching(Base):
         self.assertEqual((cur / model).read_bytes(), b'previous model')
         self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
 
+    def test_name_conflict_message_names_the_kept_folder_when_the_unpack_cannot_move(self):
+        """#354 review: when the unpack folder itself cannot be set aside, only the person's files move to kept-<time>. The
+        message named <work>/unpack/LastbookData, which is gone by then."""
+        model = Path('models/model.gguf')
+        cur, _, staged = self.interrupted_switch({model: b'staged model'})
+        pending = json.loads(api._pending_file(self.settings).read_text())
+        existing = Path(pending['old']) / model
+        existing.parent.mkdir()
+        existing.write_bytes(b'previous model')
+
+        work = staged.parent.parent
+        lib, note = api.startup(self.settings)
+        with self.fail_replace(lambda a, b: a == work / 'unpack'):
+            api.opened(self.settings, lib, note)
+        self.assertFalse(staged.exists())
+        kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
+        self.assertEqual(len(kept), 1, list(work.rglob('*')))
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+        self.assertIn(f'not moved back and are in {kept[0]}.', note['error'])
+        self.assertNotIn(str(staged), note['error'])
+
     def test_new_library_that_does_not_open_is_rolled_back(self):
         cur = self.lib(self.parent / 'LastbookData', 'old')
         new = self.lib(self.parent / 'LastbookData.setup' / 'unpack' / 'LastbookData', 'new')
