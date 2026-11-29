@@ -69,6 +69,17 @@ class Videos(ux_harness.LibraryTest):
         self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
         expect(page.locator('#resume')).to_have_count(0)
 
+    def test_a_saved_moment_picked_while_resume_is_offered_plays_from_the_moment(self):
+        moment = {'kind': 'video-moment', 'videoId': 'video-1', 'time': 0, 'videoTitle': 'Test video 1', 'title': 'Start',
+                  'key': 'm:video-1:0'}
+        page = self.watching(storage={'sg.vprog': {'video-1': STOPPED(81)}, 'sg.saved': [moment]})
+        page.wait_for_function('() => document.querySelector("#vid").readyState >= 1')   # a moment plays once the player is ready
+        expect(page.locator('#resume')).to_be_visible()
+        # the offer must be gone before Play is called: WebKit can deliver play before seeking, and play takes a showing offer
+        self.assertFalse(page.evaluate('() => { document.querySelector("[data-moment-play=\'0\']").click(); return !!document.getElementById("resume") }'))
+        page.wait_for_function('() => !document.querySelector("#vid").paused && document.querySelector("#vid").currentTime > 0.5')
+        self.assertLess(page.evaluate('() => document.querySelector("#vid").currentTime'), 10)
+
     def test_a_continue_watching_card_opens_with_its_resume_offer(self):
         stopped = {'video-2': STOPPED(12), 'video-3': STOPPED(133), 'video-4': STOPPED(81)}
         page = self.open('#/videos', storage={'sg.vprog': stopped})

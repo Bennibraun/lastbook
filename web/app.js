@@ -918,6 +918,7 @@ function wireMoments({ video = null, player = null, available = null, start = nu
       const time = +play.dataset.momentPlay;
       if (player.readyState < 1 || player.error) return say('This video is not ready to play.', true);
       if (time >= player.duration) return say('This moment is beyond the end of this video.', true);
+      $('#resume')?.remove();   // a picked moment answers the Resume offer before Play: some browsers play before they seek
       player.currentTime = time; player.play().catch(() => { }); say(''); return;
     }
     const rename = e.target.closest('[data-moment-edit]'), remove = e.target.closest('[data-moment-remove]');
