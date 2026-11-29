@@ -90,7 +90,7 @@ Three independent checks, all agreeing:
    Northern Ireland-specific one.
 2. **Code-Point's own contents.** 120 postcode areas and 1,749,385 postcode rows; the row count matches the per-area
    totals in `Doc/metadata.txt` exactly. There is no `Data/CSV/bt.csv`, and nor are `gy.csv`, `je.csv` or `im.csv`
-   present, so the Crown Dependencies are absent too. A scan of all 121 CSVs for a postcode beginning `BT` returns **0**
+   present, so the Crown Dependencies are absent too. A scan of all 120 data CSVs for a postcode beginning `BT` returns **0**
    rows.
 3. **Open Names' own contents.** 3,050,396 records across 820 CSVs, and **every record** carries a
    `…/id/country/<name>` tag — there are 0 records without one. They break down as England 2,551,418, Scotland 337,109,
@@ -157,17 +157,16 @@ And in its copyright statement, the free re-use it grants is expressly "not incl
 The page links Northern Ireland's terms to [Land and Property Services](https://www.finance-ni.gov.uk/articles/lps-copyright-licensing-and-publishing)
 and offers the Northern Ireland End User Licence as a separate document.
 
-Two things follow, and neither is settled by this receipt:
+What follows is not a conclusion about permission, which this receipt cannot reach:
 
-- **The limit is not about whether Lastbook charges.** The licence ONS issues for `BT` data is described as "for internal
-  business use only", and the free re-use grant excludes Northern Ireland data outright. On the text read here, putting
-  `BT` rows in a pack that people may copy for each other is **outside** it. Earlier drafts of this receipt argued that a
-  free library could not be "commercial use"; that argument does not survive the two sentences above, and is withdrawn.
-- **The hosted table's terms are not the download's terms.** The table this check read has no terms file. A build must
-  read the licence that ships with an ONSPD download, and the position on `BT` rows should be settled with Land and
-  Property Services or the maintainers before a `GB-NIR` or island-wide pack ships them.
+- **The hosted table is not the download.** The table this check read has no terms file, and ONS's page describes separate
+  Northern Ireland terms without itself granting redistribution of these rows. The two documents that would settle it are
+  **unread here**: the terms file inside an ONSPD download, and the separate Northern Ireland licence. What this receipt
+  establishes is that the rows exist. Whether permission exists, under which terms, and whether some other licence
+  covers them, are left open — to be settled with Land and Property Services or the maintainers before a `GB-NIR` or
+  island-wide pack ships those rows.
 
-So ONSPD is the candidate source for Northern Ireland's postcodes, and permission to distribute them is **pending**. The
+So ONSPD is the candidate source for Northern Ireland's postcodes, with permission and terms **left open**. The
 address-point gap is separate and unchanged: Northern Ireland's address-level product (LPS *Pointer*) is licensed, as is
 Royal Mail's PAF for the rest of the UK, so a Northern Ireland region would be postcode-led in the same way #103 already
 is for GB.
@@ -179,7 +178,7 @@ index". These are the two source figures, measured here rather than estimated:
 
 | | Compressed (as downloaded) | Installed (unpacked) | Files |
 |---|---|---|---|
-| Code-Point Open, CSV | 14,470,875 B (13.8 MiB) | 162,875,101 B (155.3 MiB) | 121 CSVs |
+| Code-Point Open, CSV | 14,470,875 B (13.8 MiB) | 162,875,101 B (155.3 MiB) | 120 data CSVs, plus a header CSV under `Doc/` |
 | OS Open Names, CSV | 103,312,081 B (98.5 MiB) | 1,808,148,149 B (1.68 GiB) | 820 CSVs |
 
 A pack would not ship these files as they stand — an address index keeps a subset — so these are input sizes, not pack
@@ -198,8 +197,9 @@ sizes. The Open Names figure is the one to watch: unpacked it is larger than mos
 - No index was built from either product and nothing was run in the app. Whether these sources give a usable UK place
   finder is untested here; [#139](https://github.com/Immortal-Protocols/lastbook/pull/139) is where that is being built.
 - The OGL v3 text was read for the operative permissions and attribution clauses quoted above, not examined line by line.
-- The ONSPD per-download terms file was not read (see "Permission to distribute" above). The `BT` position is
-  described from ONS's licensing page, which is not the same document as the terms inside a download.
+- **Two documents that bear on Northern Ireland were not read:** the terms file inside an ONSPD download, and the
+  separate Northern Ireland licence ONS's page points to. The `BT` position here is described from ONS's licensing page,
+  which is neither of them.
 - The GML and GeoPackage variants of Open Names, and the GeoPackage variant of Code-Point, were not downloaded; claims
   about content and geography are for the CSV editions named in the table.
 - Welsh-language names and any Welsh/English duplication in Open Names were not examined.
