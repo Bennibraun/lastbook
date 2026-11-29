@@ -15,6 +15,8 @@ BASE_ONLY = {'aerial': False, 'layers': [], 'bounds': None, 'detail': False, 'co
              'datasets': [{'label': 'Main roads, towns and water for the whole US (OpenStreetMap, USGS)', 'status': 'Shown at every zoom level'}],
              'national': {'state': 'complete', 'stage': 'ready', 'features': 1}, 'version': 'n1',
              'aerial_detail': None, 'aerial_rev': None, 'terrain_circle': None}
+# A map of somewhere else, as a region build (tools/build_region_de_be.py) describes one: only its own area is drawn
+BERLIN = {**BASE_ONLY, 'layers': ['hospital'], 'bounds': [13.084, 52.34, 13.762, 52.662], 'detail': True, 'meta': {'region': 'DE-BE'}, 'version': 'mDE-BEn0'}
 OUTSIDE = 'Outside the area this map covers'
 
 
@@ -66,10 +68,10 @@ class Map(ux_harness.LibraryTest):
         expect(page.locator('#mapwrap')).to_have_class(re.compile(r'\bmax\b'))
 
 
-    def base_only(self, route):
-        """A page showing `route` from a base-only download, whose tiles hold nothing."""
+    def base_only(self, route, info=BASE_ONLY):
+        """A page showing `route` from a base-only download (or the map `info` describes), whose tiles hold nothing."""
         page = self.open()
-        page.route('**/api/map/info', lambda r: r.fulfill(content_type='application/json', body=json.dumps(BASE_ONLY)))
+        page.route('**/api/map/info', lambda r: r.fulfill(content_type='application/json', body=json.dumps(info)))
         page.route('**/api/map/tile/**', lambda r: r.fulfill(content_type='application/json', body='{"z":8,"layers":{}}'))
         page.evaluate('r => { location.hash = r }', route)
         expect(page.locator('#mdata')).to_contain_text('Main roads')
@@ -82,6 +84,10 @@ class Map(ux_harness.LibraryTest):
         page.wait_for_selector('#mapwrap:not([data-old])')
         expect(page.locator('#mdata')).to_contain_text('Main roads')
         expect(page.locator('#mstatus')).not_to_contain_text(OUTSIDE)
+
+    def test_a_map_of_somewhere_else_says_it_has_nothing_in_the_us(self):
+        page = self.base_only('#/map?lat=39.74&lon=-104.99&z=8', BERLIN)   # Denver, with Berlin's map active
+        expect(page.locator('#mstatus')).to_contain_text(OUTSIDE)
 
 
 if __name__ == '__main__':

@@ -232,18 +232,19 @@ const MapView = (() => {
       : st.have && !st.have.size && st.z >= 9 ? 'This download has the base map only: main roads, towns and water.' : '';
     statusLine();
   }
-  // A download's base map has main roads, towns and water for the US (the state outlines, and Puerto Rico's from the world
-  // outline) and its detail within its bounds. True when no part of the view comes within about 25 km of either.
+  // A US download's base map has main roads, towns and water for the US (the state outlines, and Puerto Rico's from the world
+  // outline) and its detail within its bounds; a map of somewhere else (Berlin, Spain) has only its own area.
+  // True when no part of the view comes within about 25 km of what this map draws.
   function beyond() {
     if (!st.have || !geography || !world) return false;
     const m = 0.25, cx = lon2x(st.lon, st.z), cy = lat2y(st.lat, st.z), w = st.cv.clientWidth / 512, h = st.cv.clientHeight / 512;
     const W = x2lon(cx - w, st.z) - m, E = x2lon(cx + w, st.z) + m, S = y2lat(cy + h, st.z) - m, N = y2lat(cy - h, st.z) + m, b = st.bounds;
     if (b && b[0] <= E && b[2] >= W && b[1] <= N && b[3] >= S) return false;
-    const corners = [[st.lon, st.lat], [W, S], [W, N], [E, S], [E, N]];
-    return ![...geography.features.filter(f => f.properties.kind === 'state'), ...world.features.filter(f => f.properties.name === 'Puerto Rico')].some(f => {
-      const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-      return polys.some(p => p[0].some(([x, y]) => x >= W && x <= E && y >= S && y <= N)) || corners.some(([x, y]) => within(x, y, polys));
-    });
+    const us = [...geography.features.filter(f => f.properties.kind === 'state'), ...world.features.filter(f => f.properties.name === 'Puerto Rico')]
+      .map(f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+    const touches = (W, S, E, N, corners) => us.some(polys => polys.some(p => p[0].some(([x, y]) => x >= W && x <= E && y >= S && y <= N)) || corners.some(([x, y]) => within(x, y, polys)));
+    if (b && !touches(b[0], b[1], b[2], b[3], [[(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]])) return true;   // not a US map: nothing past its own area
+    return !touches(W, S, E, N, [[st.lon, st.lat], [W, S], [W, N], [E, S], [E, N]]);
   }
   function within(lon, lat, polys) {   // even-odd rule over every ring
     let n = false;
