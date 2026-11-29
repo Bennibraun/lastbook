@@ -1258,8 +1258,9 @@ async function searchPage(q, kind) {
   i18n?.apply(main);
   const input = $('#searchQ');
   $('#searchQF').addEventListener('submit', e => { e.preventDefault(); input.blur(); go(input.value.trim(), true) });
-  let tmr;
-  const typed = e => { if (e.isComposing) return; clearTimeout(tmr); tmr = setTimeout(() => go(input.value.trim(), false), 350) };   // an input method's unfinished word is not searched
+  let tmr; const me = routeSeq;
+  // an input method's unfinished word is not searched; nor one it finishes as the person leaves (compositionend comes after leaving())
+  const typed = e => { if (e.isComposing || stale(me)) return; clearTimeout(tmr); tmr = setTimeout(() => go(input.value.trim(), false), 350) };
   input.addEventListener('input', typed); input.addEventListener('compositionend', typed);
   leaving = () => clearTimeout(tmr);   // a search still waiting for the person to stop typing belongs to this page
   // as-you-type: update results and the address; a new search is one new history entry, not one per keystroke

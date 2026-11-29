@@ -32,6 +32,19 @@ class Typing(ux_harness.LibraryTest):
         expect(page.locator('#searchQ')).to_have_value('水')
         self.assertEqual([u for u in asked if re.search(r'q=s(h|%|&|$)', u)], [])
 
+    def test_leaving_while_choosing_a_character_does_not_search_it(self):
+        page = self.open('#/search')
+        page.locator('#searchQ').click()
+        cdp = page.context.new_cdp_session(page)
+        cdp.send('Input.imeSetComposition', {'text': 'shui', 'selectionStart': 4, 'selectionEnd': 4})
+        page.evaluate('window.box = document.getElementById("searchQ")')
+        page.evaluate('location.hash = "#/map"')
+        page.wait_for_selector('#mapwrap')
+        # A real input method ends its word as the search box goes, after the page has been left (the emulated one doesn't)
+        page.evaluate('box.dispatchEvent(new CompositionEvent("compositionend", { data: "shui" }))')
+        page.wait_for_timeout(900)   # longer than the pause before results update
+        self.assertTrue(page.evaluate('location.hash.startsWith("#/map")'), page.url)
+
 
 class Results(ux_harness.LibraryTest):
     def test_manual_results_do_not_wait_for_videos(self):
