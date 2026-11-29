@@ -106,17 +106,20 @@ CRATES = '\n'.join([
     '    Third crate',
     '    packed',
     '                                      3 kg'])
-# The mirrored arrangement (review, invented): each label wholly below its amount, so the label nearest to "2 kg" is
-# the one that belongs to 1 kg.
+# The mirrored arrangement (review, invented): each label wholly below its amount, a blank line between them, so the
+# line nearest to "2 kg" is "packed" (1 line up, the end of 1 kg's label), strictly nearer than "Second crate" (2 down).
 CRATES_BELOW = '\n'.join([
     '    Crate                     Quantity',
     '                                      1 kg',
+    '',
     '    First crate',
     '    packed',
     '                                      2 kg',
+    '',
     '    Second crate',
     '    packed',
     '                                      3 kg',
+    '',
     '    Third crate',
     '    packed'])
 # Columns without a unit (a timetable), side-by-side prose columns, a list of numbers: no table to rebuild.
@@ -201,9 +204,9 @@ class LabelsKeepTheirValues(unittest.TestCase):
         self.assertNotRegex(text, r'Second crate[^\n]*\| 1 kg|Third crate[^\n]*\| 2 kg')   # never one row off
 
     def test_labels_below_their_amounts_not_paired_one_row_off(self):
-        """The mirrored arrangement: each label sits wholly below its amount, so the nearest label line is the one
-        that belongs to the row above. Such a table is either paired right or kept as printed, where each amount stays
-        directly over its own label."""
+        """The mirrored arrangement: each label sits wholly below its amount, so the line nearest to an amount is the
+        end of the label above it. Such a table is either paired right or kept as printed, where each amount stays over
+        its own label."""
         [t] = T.tables(CRATES_BELOW)
         right = {'First crate packed': '1 kg', 'Second crate packed': '2 kg', 'Third crate packed': '3 kg'}
         text = T.for_model(CRATES_BELOW)
@@ -212,11 +215,11 @@ class LabelsKeepTheirValues(unittest.TestCase):
         else:
             self.assertEqual(rows(text), {})
             self.assertIn('Table as printed', text)
-            lines = [l.strip() for l in text.split('\n')]
+            lines = [l.strip() for l in text.split('\n') if l.strip()]
             for label, amount in (('First crate', '1 kg'), ('Second crate', '2 kg'), ('Third crate', '3 kg')):
                 at = lines.index(amount)
                 self.assertEqual(lines[at + 1:at + 3], [label, 'packed'], text)
-        self.assertNotRegex(text, r'First crate[^\n]*\| 2 kg|Second crate[^\n]*\| 3 kg')   # never one row off
+        self.assertNotRegex(text, r'(?m)^packed[^\n]*\| [23] kg|First crate[^\n]*\| 2 kg')   # never one row off
 
     def test_table_laid_across_read_down_each_column(self):
         down = T._down(T._segments(ACROSS.split('\n')))
@@ -248,15 +251,20 @@ class PagesWithoutTablesUnchanged(unittest.TestCase):
         self.assertUnchanged((PROSE + '\n') * 60)
 
     def test_cap_on_a_table_page(self):
-        """With a table the cap counts characters as the old squashed text did: the spaces kept in a printed table
-        count as one. The table comes first, so it is inside the cut: the page must keep it and still be filled to the
-        cap (a half-size cap, or a cut before the table, fails here)."""
-        page = BLEACH_CENTRED + '\n' + 'word ' * 900
-        text = T.page_text(page, 3200)
-        self.assertIn('Table (one row per line, columns split by |):', text)
-        self.assertIn('For a 200 liter barrel | 5 teaspoons', text)
-        self.assertGreaterEqual(len(text), 3100)
-        self.assertLessEqual(len(re.sub(r'[ \t]{2,}', ' ', text)), 3200)
+        """With a table the cap counts characters as the old squashed text did. The table comes first, so it is inside
+        the cut: the page must keep it and, counted squashed, be filled to the cap (a half-size cap, or a cut before the
+        table, fails here). A rebuilt table has no padding; a printed one keeps its spaces, which count as one, so the
+        page runs past the cap in raw characters."""
+        for table, kept, padded in ((BLEACH_CENTRED, r'For a 200 liter barrel \| 5 teaspoons', False),
+                                    (WRAPPED, r'18 years and older {2,}500 mg, 3 times a day', True)):
+            text = T.page_text(table + '\n' + 'word ' * 900, 3200)
+            self.assertIn('Table as printed' if padded else 'Table (one row per line, columns split by |):', text)
+            self.assertRegex(text, kept)
+            squashed = len(re.sub(r'[ \t]{2,}', ' ', text))
+            self.assertGreaterEqual(squashed, 3100)
+            self.assertLessEqual(squashed, 3200)
+            if padded:
+                self.assertGreater(len(text), 3200)
         self.assertEqual(T.clip('a' + ' ' * 50 + 'b\n' + 'c' * 10, 4), 'a' + ' ' * 50 + 'b')
 
 
