@@ -771,7 +771,7 @@ async function watch(id, t, from) {
     }
   });
   vid.addEventListener('pause', saveProg);
-  leaving = () => { saveProg(); vid.pause() };
+  leaving = () => { saveProg(); vid.pause(); vid.removeAttribute('src'); vid.load() };   // let go of the file: a paused player off the page keeps its connection, and a browser has only six
   // keep "Ask about this video" pointing at the current moment
   vid.addEventListener('pause', () => { const a = $('#askv'); if (a) a.href = `#/ask?about=${encodeURIComponent('video:' + id + ':' + Math.round(vid.currentTime))}&${fromQ()}` });
   let cues = [];
@@ -999,6 +999,7 @@ async function reader(id, page, from, view) {
       const txt = (t.text || '').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       body.innerHTML = `${isPdf || isWeb ? '<div class="notice small">Text pulled out of the original automatically — tables, diagrams and warning boxes can be lost or out of order. Check the Page view for anything important.</div>' : ''}<div class="pagetext">${esc(txt) || '<span class="muted">No text on this page (it may be a picture or blank).</span>'}</div>`;
     } catch (e) { body.innerHTML = errorBox(e, 'Couldn’t load the text.') }
+    if (stale(me)) return;   // the person has gone to another page: its keys are not this page's
   }
   if (!isPdf) return;
   main.onkeydown = e => {
@@ -1224,6 +1225,7 @@ async function searchPage(q, kind) {
   $('#searchQF').addEventListener('submit', e => { e.preventDefault(); input.blur(); go(input.value.trim(), true) });
   let tmr;
   input.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => go(input.value.trim(), false), 350) });
+  leaving = () => clearTimeout(tmr);   // a search still waiting for the person to stop typing belongs to this page
   // as-you-type: update results and the address; a new search is one new history entry, not one per keystroke
   let fresh = true;   // the next change starts a new entry
   function go(nq, commit) {
