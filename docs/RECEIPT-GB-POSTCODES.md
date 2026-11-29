@@ -113,37 +113,64 @@ the region boxes and terrain tiles are in degrees, so a builder using either pro
 conversion before it can write the table. This is a real step in the build, not a formatting detail, and it is the one
 thing in this receipt that changes what a builder has to do.
 
-## Northern Ireland: the postcode half is open, after all
+## Northern Ireland: a candidate postcode source, pending the Northern Ireland terms
 
-`REGIONS-UK.md` leaves Northern Ireland's addresses open. For **postcodes** there is an open UK-wide source, and it needs
-no conversion: the **ONS Postcode Directory** (ONSPD), from the Gridlink Consortium, whose members include
+`REGIONS-UK.md` leaves Northern Ireland's addresses open. For **postcodes** there is a candidate UK-wide source, and it
+needs no conversion: the **ONS Postcode Directory** (ONSPD), from the Gridlink Consortium, whose members include
 **Land & Property Services (Northern Ireland)**. The ONS page describes it as linking "all current and terminated UK
 postcodes" to administrative and health geographies.
 
+**What is established here is coverage, not permission.** A hosted table showing 63,132 `BT` rows proves the rows exist
+and carry coordinates. It does not establish the right to redistribute them in a Lastbook pack, and on ONS's own terms
+it does not: see "Permission to distribute" below.
+
 Read on 29 November 2026 from ONS's hosted table `ONSPD_NOV_2025_UK` (ONS ArcGIS service
-`services1.arcgis.com/ESMARspQHYMw9BZ9`):
+`services1.arcgis.com/ESMARspQHYMw9BZ9`). The four rows below are the ones this check classified by `ctry25cd`; they are
+not the whole table:
 
 | Country code | Country | Rows |
 |---|---|---|
 | `E92000001` | England | 2,271,923 |
 | `W92000004` | Wales | 141,855 |
 | `S92000003` | Scotland | 230,494 |
-| `N92000002` | **Northern Ireland** | **63,132** |
-| | **total** | **2,720,556** |
+| `N92000002` | Northern Ireland | 63,132 |
+| | **classified subtotal** | **2,707,404** |
+| | **table total** | **2,720,556** |
+| | **not classified by this check** | **13,152** |
 
-The 63,132 Northern Ireland rows equal the number of `BT` postcodes in the table. Each row carries **`lat` and `long` as
-decimal degrees** as well as `east1m`/`north1m`; a sample is `BT1 1AA`, 54.602438, −5.922291. The table also gives
-`dointr`/`doterm`, so current postcodes can be separated from terminated ones.
+The 63,132 Northern Ireland rows equal the number of `BT` postcodes in the table. The remaining 13,152 rows are left
+unclassified: this check counted the four countries and did not account for the rest. Each Northern Ireland row carries
+**`lat` and `long`** as decimal degrees as well as `east1m`/`north1m`; a sample is `BT1 1AA`, 54.602438, −5.922291. The
+table also gives `dointr`/`doterm`, so current postcodes can be separated from terminated ones.
 
-Two cautions before anyone ships it:
+### Permission to distribute: not established
 
-- The ONS site's blanket statement is *"All content is available under the Open Government Licence v3.0, except where
-  otherwise stated"*. ONSPD contains Royal Mail postcode data as well as LPS Northern Ireland data, and the blanket line
-  has an exception clause. **The terms file that ships with an ONSPD download was not read here** (the hosted table has
-  no such file), so the per-download statement should be read before a pack relies on it.
-- This closes the postcode gap, not the address-point gap. Northern Ireland's address-level product (LPS *Pointer*) is
-  licensed, as is Royal Mail's PAF for the rest of the UK, so `GB-NIR` would be postcode-led in the same way #103
-  already is for GB.
+[ONS's geography licensing page](https://www.ons.gov.uk/methodology/geography/licences/) (opened 29 November 2026) says,
+of postcode products, that they "are subject to the Open Government Licence", and then, in the same paragraph:
+
+> If you also use the Northern Ireland data (postcodes starting with "BT"), you need a separate licence for commercial
+> use direct from Land and Property Services. We only issue a Northern Ireland End User Licence (for internal business
+> use only) with the data. ... Use of the Northern Ireland data contained within the ONS postcode products constitutes
+> acceptance of the Northern Ireland licensing terms and conditions.
+
+And in its copyright statement, the free re-use it grants is expressly "not including logos or Northern Ireland data".
+The page links Northern Ireland's terms to [Land and Property Services](https://www.finance-ni.gov.uk/articles/lps-copyright-licensing-and-publishing)
+and offers the Northern Ireland End User Licence as a separate document.
+
+Two things follow, and neither is settled by this receipt:
+
+- **The limit is not about whether Lastbook charges.** The licence ONS issues for `BT` data is described as "for internal
+  business use only", and the free re-use grant excludes Northern Ireland data outright. On the text read here, putting
+  `BT` rows in a pack that people may copy for each other is **outside** it. Earlier drafts of this receipt argued that a
+  free library could not be "commercial use"; that argument does not survive the two sentences above, and is withdrawn.
+- **The hosted table's terms are not the download's terms.** The table this check read has no terms file. A build must
+  read the licence that ships with an ONSPD download, and the position on `BT` rows should be settled with Land and
+  Property Services or the maintainers before a `GB-NIR` or island-wide pack ships them.
+
+So ONSPD is the candidate source for Northern Ireland's postcodes, and permission to distribute them is **pending**. The
+address-point gap is separate and unchanged: Northern Ireland's address-level product (LPS *Pointer*) is licensed, as is
+Royal Mail's PAF for the rest of the UK, so a Northern Ireland region would be postcode-led in the same way #103 already
+is for GB.
 
 ## Sizes, for the shared format checklist
 
@@ -160,7 +187,8 @@ sizes. The Open Names figure is the one to watch: unpacked it is larger than mos
 
 ## Postcode spellings observed
 
-- Code-Point writes one space and no fixed width: `B1 1AY`, and lengths from 5 to 7 characters before the space.
+- Code-Point writes one space and no fixed width: the outward code is 2 to 4 characters before the space (`B1 1AY`,
+  `SW1A 2AA`), and the code is 5 to 7 characters in all without it.
 - ONSPD writes both forms in the same row: `pcd7` = `BT1 1AA` (one space) and `pcd8` = `BT1  1AA` (**two** spaces, fixed
   width 8). A builder that splits on whitespace rather than on the final three characters gets a different answer from
   each file.
@@ -170,7 +198,8 @@ sizes. The Open Names figure is the one to watch: unpacked it is larger than mos
 - No index was built from either product and nothing was run in the app. Whether these sources give a usable UK place
   finder is untested here; [#139](https://github.com/Immortal-Protocols/lastbook/pull/139) is where that is being built.
 - The OGL v3 text was read for the operative permissions and attribution clauses quoted above, not examined line by line.
-- The ONSPD per-download terms file was not read (see the caution above).
+- The ONSPD per-download terms file was not read (see "Permission to distribute" above). The `BT` position is
+  described from ONS's licensing page, which is not the same document as the terms inside a download.
 - The GML and GeoPackage variants of Open Names, and the GeoPackage variant of Code-Point, were not downloaded; claims
   about content and geography are for the CSV editions named in the table.
 - Welsh-language names and any Welsh/English duplication in Open Names were not examined.
