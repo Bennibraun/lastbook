@@ -85,6 +85,23 @@ class Map(ux_harness.LibraryTest):
         expect(page.locator('#mdata')).to_contain_text('Main roads')
         expect(page.locator('#mstatus')).not_to_contain_text(OUTSIDE)
 
+    def test_the_first_tiles_ask_for_the_map_the_info_names(self):
+        """After a switch of maps and a reload, tiles cached for the previous map must not be reused: each asks by version."""
+        page = self.open()
+        asked = []
+        page.on('request', lambda r: '/api/map/tile/' in r.url and asked.append(r.url))
+        def slow_info(route):   # the map info comes a second after the page has started drawing
+            page.wait_for_timeout(1000)
+            route.fulfill(content_type='application/json', body=json.dumps(BASE_ONLY))
+        page.route('**/api/map/info', slow_info)
+        self.addCleanup(page.unroute_all, behavior='ignoreErrors')
+        page.route('**/api/map/tile/**', lambda r: r.fulfill(content_type='application/json', body='{"z":8,"layers":{}}'))
+        page.evaluate('location.hash = "#/map?lat=39.74&lon=-104.99&z=8"')
+        expect(page.locator('#mdata')).to_contain_text('Main roads')
+        page.wait_for_timeout(500)
+        self.assertTrue(asked)
+        self.assertEqual([u for u in asked if '?v=n1' not in u], [])
+
     def test_a_map_of_somewhere_else_says_it_has_nothing_in_the_us(self):
         page = self.base_only('#/map?lat=39.74&lon=-104.99&z=8', BERLIN)   # Denver, with Berlin's map active
         expect(page.locator('#mstatus')).to_contain_text(OUTSIDE)

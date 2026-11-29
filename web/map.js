@@ -179,11 +179,11 @@ const MapView = (() => {
     layerCount();
     get('/api/map/info').then(r => r.json()).then(info => {
       if (!st) return;
-      st.national = info.national; st.ver = info.version; st.aerialDetail = info.aerial_detail; st.aerialRev = info.aerial_rev; st.terrainCircle = info.terrain_circle;
+      st.national = info.national; st.ver = info.version || ''; st.aerialDetail = info.aerial_detail; st.aerialRev = info.aerial_rev; st.terrainCircle = info.terrain_circle;
       describe(info); if (openWhole) fit(wholeMap(), 0.92, true); coverage(); draw();
       $('mdata').innerHTML = info.datasets.map(d => `<li class="row" style="display:block"><b>${escH(d.label)}</b><span class="muted">${escH(d.status)}</span>${d.bytes ? ` · ${(d.bytes / 1073741824).toFixed(1)} GB` : ''}</li>`).join('') +
         (st.have && !st.have.size ? '' : `<li class="row small muted" style="display:block">${st.have ? '' : 'Not drawn yet: forest types. '}Resource layers are records — fish, wells, mines and crops show where they were recorded or mapped, not proof of what is there now.</li>`);
-    }).catch(() => { if (!st) return; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) fit(US, 0.92, true) });
+    }).catch(() => { if (!st) return; st.ver = ''; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) fit(US, 0.92, true); draw() });
     // When map data changes (national build, water import), quietly refresh visible tiles; old tiles stay up until new ones arrive.
     st.nationalTimer = setInterval(async () => {
       if (!st) return;
@@ -387,7 +387,7 @@ const MapView = (() => {
   function getTile(z, x, y) {
     const k = tileKey(z, x, y), t = st.tiles.get(k);
     const stale = !t || (t.gen < st.gen) || (t.failed && Date.now() - t.at > 5000) || (t.canvas && t.photo !== !!st.style.aerial);
-    if (stale && !st.pending.has(k) && st.pending.size < 8) {
+    if (stale && st.ver !== undefined && !st.pending.has(k) && st.pending.size < 8) {   // ver: once the map info has said which map, so no tile of another map is reused
       st.pending.add(k); const gen = st.gen, state = st;
       get('/api/map/tile/' + k + (st.ver ? '?v=' + st.ver : gen ? '?g=' + gen : '')).then(r => { if (!r.ok) throw Error(r.status); return r.json() })
         .then(d => { if (st !== state) return; st.pending.delete(k); st.tiles.delete(k); st.tiles.set(k, { ...render(d, z), gen, photo: !!st.style.aerial }); prune(); draw() })
@@ -578,7 +578,7 @@ const MapView = (() => {
     const k = tileKey(z, x, y); let t = st.dem.get(k);
     if (t === null && z > TZN && Date.now() - (st.demNone.get(k) || 0) > 60000) { st.dem.delete(k); t = undefined }  // lidar may still be building
     if (t !== undefined) { if (t) { st.dem.delete(k); st.dem.set(k, t) } return t }  // keep recently used tiles last (eviction is oldest-first)
-    if (!st.demPending.has(k) && st.demPending.size < 6) {
+    if (st.ver !== undefined && !st.demPending.has(k) && st.demPending.size < 6) {
       st.demPending.add(k); const state = st;
       get(`/api/map/terrain/${k}.png${st.ver ? '?v=' + st.ver : ''}`).then(r => r.status === 200 ? r.blob() : null)
         .then(b => b && createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
