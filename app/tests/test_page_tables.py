@@ -194,6 +194,70 @@ class LabelsKeepTheirValues(unittest.TestCase):
             self.assertIn(f'Column {col}: {cells}', down)
 
 
+class AmbiguousAmountColumnsKeepTheirLayout(unittest.TestCase):
+    # Invented workshop quantities, not instructions or clinical doses (#558).
+    TWO_AMOUNTS = '\n'.join([
+        '   Batch                Resin                         Water to mix it in',
+        '   First crate          125 ml, 2 pours per batch     2 cups',
+        '   Second crate         250 ml, 2 pours per batch     1 cup',
+        '   Third crate          250 ml, 3 pours per batch     2 cups',
+        '   Fourth crate         500 ml, 2 pours per batch     1/4 cup',
+        '   Fifth crate          500 ml, 3 pours per batch     1/2 cup',
+        '   packed'])
+
+    def assertPrintedOnce(self, page):
+        text = T.for_model(page)
+        self.assertNotIn('Table (one row per line', text)
+        self.assertEqual(text.count('Table as printed'), 1, text)
+        # Nothing is dropped, duplicated, or moved onto a neighbour's line.
+        body = text.split(':\n', 1)[1].strip()
+        words_by_line = lambda s: [' '.join(line.split()) for line in s.splitlines()]
+        self.assertEqual(words_by_line(body), words_by_line(page))
+        return body
+
+    def test_long_amount_column_is_not_dropped_or_repeated(self):
+        body = self.assertPrintedOnce(self.TWO_AMOUNTS)
+        self.assertEqual(body.count('125 ml, 2 pours per batch'), 1)
+        # Spaces still distinguish the long amount column from the water column.
+        positions = [(line.index('ml,'), re.search(r'\d+(?:/\d+)? cups?$', line).start())
+                     for line in body.splitlines() if 'ml,' in line]
+        self.assertEqual(len(set(positions)), 1)
+
+    def test_indented_amount_leading_shop_prose_is_not_bound_to_rows(self):
+        notes = ['Batch notes', '5 liters of varnish cover a panel', '4 liters of paint cover the frame',
+                 '3 liters of oil coat the hinges', '2 liters of glue bond the lining',
+                 '1 liter of wax seals the surface']
+        batches = ['Batch', 'First crate', 'Second crate', 'Third crate', 'Fourth crate', 'Fifth crate']
+        nuts = ['Nuts', '1 kg', '2 kg', '3 kg', '4 kg', '5 kg']
+        page = '\n'.join(' ' * 12 + f'{a:<40}{b:<17}{c}' for a, b, c in zip(notes, batches, nuts))
+        self.assertPrintedOnce(page)
+
+    def test_first_amount_wrapped_above_its_water_keeps_both_lines(self):
+        page = self.TWO_AMOUNTS.replace(
+            '   First crate          125 ml, 2 pours per batch     2 cups',
+            '   First crate          125 ml, 2 pours per\n'
+            '                        batch                         2 cups')
+        self.assertPrintedOnce(page)
+
+    def test_middle_amount_continuation_is_not_given_to_next_batch(self):
+        page = self.TWO_AMOUNTS.replace(
+            '   Second crate         250 ml, 2 pours per batch     1 cup',
+            '   Second crate         250 ml, 2 pours per batch     1 cup\n'
+            '                        for a complete coat\n'
+            '                        of the whole panel')
+        self.assertPrintedOnce(page)
+
+    def test_separate_tables_can_still_be_rebuilt(self):
+        table = '\n'.join(['   Batch             Nuts', '   First crate       1 kg',
+                           '   Second crate      2 kg', '   Third crate       3 kg'])
+        page = table + '\n' * 12 + table.replace('crate', 'box')
+        text = T.for_model(page)
+        self.assertEqual(text.count('Table (one row per line'), 2, text)
+        self.assertNotIn('Table as printed', text)
+        self.assertEqual(text.count('First crate | 1 kg'), 1)
+        self.assertEqual(text.count('First box | 1 kg'), 1)
+
+
 class PagesWithoutTablesUnchanged(unittest.TestCase):
     def assertUnchanged(self, text):
         self.assertEqual(T.for_model(text), re.sub(r'[ \t]{2,}', ' ', text))
