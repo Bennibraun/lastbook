@@ -20,8 +20,9 @@ source carries one of three marks:
 OpenDataNI's licence and dataset pages returned HTTP 500 or 403, and OSNI's map service did not resolve, so several
 Northern Ireland rows are "search only". They need a second look before anything is built on them.
 
-One of them has since had that second look: the Northern Ireland postcode question below was settled on 29 November 2026
-by downloading the data rather than reading about it, and is marked **opened and verified**.
+One of them has since had that second look: the Northern Ireland postcode source below was checked on 29 November 2026
+by reading the data rather than reading about it. What that check establishes is **coverage, not permission** — the rows
+exist and carry coordinates, and ONS's licensing page still points to separate Northern Ireland terms.
 
 ## What a region is
 
@@ -229,20 +230,28 @@ attribution statements are not quoted here.
     their `Doc/licence.txt` files name (OS, Royal Mail and National Statistics). Receipt: #553.
   - ONS's postcode products say postcodes starting "BT" "need a separate licence for commercial use direct from Land and
     Property Services" (ONS licences page, opened).
-- **A second open source for Northern Ireland's postcodes: the ONS Postcode Directory.** ONS publishes a UK-wide
+- **A candidate source for Northern Ireland's postcodes: the ONS Postcode Directory.** ONS publishes a UK-wide
   postcode file, made with the Gridlink Consortium whose members include Land & Property Services (Northern Ireland),
-  and the Northern Ireland rows carry latitude and longitude directly. Read on 29 November 2026 for the November 2025
-  edition, the United Kingdom held 2,720,556 rows, of which **63,132 are Northern Ireland** (country code
-  `N92000002`, equal to the number of `BT` postcodes). A sample row is `BT1 1AA`, 54.602438, −5.922291. The file also
-  gives `dointr` and `doterm`, so current postcodes can be separated from terminated ones.
+  and its Northern Ireland rows carry latitude and longitude directly. Read on 29 November 2026 for the November 2025
+  edition, the table held 2,720,556 rows. Of the 2,707,404 this check classified by country, **63,132 are Northern
+  Ireland** (country code `N92000002`, equal to the number of `BT` postcodes); the remaining 13,152 rows were not
+  classified and are not accounted for here. A sample Northern Ireland row is `BT1 1AA`, 54.602438, −5.922291, and the
+  file also gives `dointr` and `doterm`, so current postcodes can be separated from terminated ones.
 
-  This changes the sentence above: OSM remains the one open source of **address points**, but it is not the only open
-  source of **postcodes** on the island. Two cautions before a build relies on it. First, the ONS site's blanket
-  statement is "All content is available under the Open Government Licence v3.0, except where otherwise stated", and
-  ONSPD carries Royal Mail postcode data as well as Land & Property Services data; the terms file inside a download was
-  not read here, because the hosted table has no such file. Second, the row above records ONS saying that `BT`
-  postcodes "need a separate licence for commercial use". A free library distributed at no charge is not that use, but
-  the two statements have to be reconciled in writing before a pack ships, not after.
+  This is a source worth checking, not a conclusion. ONS's
+  [geography licensing page](https://www.ons.gov.uk/methodology/geography/licences/) (opened 29 November 2026) says its
+  postcode products "are subject to the Open Government Licence", and then: "If you also use the Northern Ireland data
+  (postcodes starting with ‘BT’), you need a separate licence for commercial use direct from Land and Property
+  Services. We only issue a Northern Ireland End User Licence (for internal business use only) with the data." Its free
+  re-use grant is expressly "not including logos or Northern Ireland data".
+
+  So three things are true at once and have to be kept apart: the hosted table shows the `BT` rows **exist**; the OGL
+  covers the postcode products **excluding** the Northern Ireland data; and **permission to distribute** `BT` rows in a
+  pack people may copy for each other is **pending** the Northern Ireland terms. The limit is not about whether Lastbook
+  charges — the licence ONS issues for that data is described as for internal business use only. The terms file inside
+  an ONSPD download was not read here, because the hosted table has no such file, so the position should be settled with
+  Land and Property Services or the maintainers before a pack ships those rows. Until then this page records a candidate,
+  not an available source.
 - **Where this meets the United Kingdom proposal.** [#103](https://github.com/Immortal-Protocols/lastbook/pull/103)
   proposes Northern Ireland as a region of its own, `GB-NIR`, with Great Britain's regions; this proposal puts it
   inside one island-wide region instead. The two are not reconciled, and the choice is the maintainers'. It also
