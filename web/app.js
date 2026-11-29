@@ -728,6 +728,8 @@ async function watch(id, t, from) {
     $('#resNo').onclick = () => { vid.currentTime = 0; vid.play().catch(() => { }); $('#resume')?.remove() };
     // the player's own Play while the offer still shows: take it, rather than start over and lose the place
     vid.addEventListener('play', () => { const r = $('#resume'); if (r && !r.hidden && vid.currentTime < 1) vid.currentTime = resumeAt; r?.remove() });
+    // a place the person picks (the player's bar, a transcript line, a saved moment) answers it too, even in the first second
+    vid.addEventListener('seeking', () => $('#resume')?.remove());
   }
   const updateWatchedBtn = () => {
     const b = $('#markWatched');
