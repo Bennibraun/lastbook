@@ -177,19 +177,20 @@ const MapView = (() => {
     st.onKey = e => { if (e.key === 'Escape' && st) { if (!$('layers').hidden) { $('layers').hidden = true; $('layers-btn').setAttribute('aria-expanded', 'false') } else if (!$('pres').hidden) $('pres').hidden = true; else if (!$('card').hidden) closeCard(); else if ($('mapwrap').classList.contains('max')) toggleFull() } };
     document.addEventListener('keydown', st.onKey);
     layerCount();
+    const view = st;   // this view's own answer: a request of a view that has been left or reopened changes nothing
     get('/api/map/info').then(r => r.json()).then(info => {
-      if (!st) return;
+      if (st !== view) return;
       st.national = info.national; st.ver = info.version || ''; st.aerialDetail = info.aerial_detail; st.aerialRev = info.aerial_rev; st.terrainCircle = info.terrain_circle;
       describe(info); if (openWhole) fit(wholeMap(), 0.92, true); coverage(); draw();
       $('mdata').innerHTML = info.datasets.map(d => `<li class="row" style="display:block"><b>${escH(d.label)}</b><span class="muted">${escH(d.status)}</span>${d.bytes ? ` · ${(d.bytes / 1073741824).toFixed(1)} GB` : ''}</li>`).join('') +
         (st.have && !st.have.size ? '' : `<li class="row small muted" style="display:block">${st.have ? '' : 'Not drawn yet: forest types. '}Resource layers are records — fish, wells, mines and crops show where they were recorded or mapped, not proof of what is there now.</li>`);
-    }).catch(() => { if (!st) return; st.ver = ''; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) fit(US, 0.92, true); draw() });
+    }).catch(() => { if (st !== view) return; st.ver = ''; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) fit(US, 0.92, true); draw() });
     // When map data changes (national build, water import), quietly refresh visible tiles; old tiles stay up until new ones arrive.
     st.nationalTimer = setInterval(async () => {
       if (!st) return;
       try { const info = await get('/api/map/info').then(r => r.json()); if (!st) return; st.national = info.national; coverage();
         if (info.aerial_rev !== st.aerialRev) { st.aerialRev = info.aerial_rev; st.aerialDetail = info.aerial_detail; for (const v of st.aerial?.values() || []) v.close?.(); st.aerial = new Map(); draw() }  // new sharp photos: new URLs
-        if (info.version !== st.ver) { st.ver = info.version; st.gen++; st.pinBox = null; draw(); loadPins() } } catch { }
+        if ((info.version || '') !== st.ver) { st.ver = info.version || ''; st.gen++; st.pinBox = null; draw(); loadPins() } } catch { }
     }, 60000);
     if (!openWhole) { draw(); settle() }
   }
@@ -743,7 +744,7 @@ const MapView = (() => {
     g.save(); g.imageSmoothingEnabled = st.z < 13; g.globalAlpha = 0.75;
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const k = tileKey(tz, tx, ty); let t = st.crops.get(k);
-      if (t === undefined) {
+      if (t === undefined && st.ver !== undefined) {
         st.crops.set(k, null); const state = st;
         get(`/api/map/crops/${k}.png${st.ver ? '?v=' + st.ver : ''}`).then(r => r.status === 200 ? r.blob() : null).then(b => b && createImageBitmap(b))
           .then(img => { if (st === state && img) { st.crops.set(k, img); if (st.crops.size > 300) st.crops.delete(st.crops.keys().next().value); draw() } }).catch(() => { });
