@@ -206,16 +206,19 @@ class LabelsKeepTheirValues(unittest.TestCase):
     def test_labels_below_their_amounts_not_paired_one_row_off(self):
         """The mirrored arrangement: each label sits wholly below its amount, so the line nearest to an amount is the
         end of the label above it. Such a table is either paired right or kept as printed, where each amount stays over
-        its own label."""
+        its own label. Either way each amount appears exactly once, so a second block pairing it otherwise fails."""
         [t] = T.tables(CRATES_BELOW)
         right = {'First crate packed': '1 kg', 'Second crate packed': '2 kg', 'Third crate packed': '3 kg'}
         text = T.for_model(CRATES_BELOW)
+        lines = [l.strip() for l in text.split('\n') if l.strip()]
+        for amount in right.values():   # one line carries each amount: its pipe row, or its place in the printed table
+            self.assertEqual(len([l for l in lines if re.search(rf'(?<![\d.]){amount}\b', l)]), 1, (amount, text))
         if t['sure']:
             self.assertEqual(rows(text), right, text)
+            self.assertEqual(text.count('Table (one row per line'), 1, text)
         else:
             self.assertEqual(rows(text), {})
-            self.assertIn('Table as printed', text)
-            lines = [l.strip() for l in text.split('\n') if l.strip()]
+            self.assertEqual(text.count('Table as printed'), 1, text)
             for label, amount in (('First crate', '1 kg'), ('Second crate', '2 kg'), ('Third crate', '3 kg')):
                 at = lines.index(amount)
                 self.assertEqual(lines[at + 1:at + 3], [label, 'packed'], text)
