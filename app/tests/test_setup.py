@@ -2178,6 +2178,217 @@ class Switching(Base):
         time.sleep(0.5)
         self.assertFalse(old.exists())
 
+    def interrupted_switch(self, assets=None):
+        cur = self.lib(self.parent / 'LastbookData', 'old')
+        work = self.parent / 'LastbookData.setup'
+        staged = work / 'unpack' / 'LastbookData'
+        staged.parent.mkdir(parents=True)
+        if assets:
+            self.lib(staged, 'staged')
+            for rel, content in assets.items():
+                (staged / rel).parent.mkdir(parents=True, exist_ok=True)
+                (staged / rel).write_bytes(content)
+        old = self.parent / 'LastbookData.old-20260101'
+        os.replace(cur, old)
+        pend = api._pending_file(self.settings)
+        pend.parent.mkdir(parents=True)
+        pend.write_text(json.dumps({'new': str(staged), 'target': str(cur),
+                                    'switched': True, 'old': str(old), 'written': 0}))
+        (self.settings / 'setup.json').write_text(json.dumps({'work': str(work)}))
+        api._job_file(self.settings).write_text(json.dumps({'state': 'done'}))
+        return cur, work, staged
+
+    def recovered(self, work):
+        """Recovery is complete: no pending switch is left, and none of the person's files is left in the work folder
+        (main keeps what was unpacked for a failed switch as kept-<time>, which then holds only the pack's own files)."""
+        self.assertFalse(api._pending_file(self.settings).exists())
+        self.assertEqual([p for p in work.rglob('*') if p.suffix in ('.gguf', '.sqlite')], [])
+
+    def test_missing_new_library_at_restart_restores_the_old_one(self):
+        cur, _, _ = self.interrupted_switch()
+        lib, note = api.startup(self.settings)
+        self.assertEqual(lib, cur)
+        self.assertEqual((cur / 'library-data' / 'catalog.json').read_text(), 'old')
+        self.assertIn('error', note)
+        self.assertIsNone(note['old'])
+
+    def test_recovers_staged_files_before_cleanup(self):
+        assets = {'models/model.gguf': b'model', 'derived/geo/addresses/CA.sqlite': b'address index'}
+        cur, work, _ = self.interrupted_switch(assets)
+
+        lib, note = api.startup(self.settings)
+        self.assertEqual(lib, cur)
+        api.opened(self.settings, lib, note)
+        self.assertEqual((cur / 'library-data' / 'catalog.json').read_text(), 'old')
+        for rel, content in assets.items():
+            self.assertEqual((cur / rel).read_bytes(), content)
+        self.recovered(work)
+
+    def test_incomplete_recovery_keeps_stage_until_next_restart(self):
+        model = 'models/model.gguf'
+        index = 'derived/geo/addresses/CA.sqlite'
+        cur, work, staged = self.interrupted_switch({model: b'model', index: b'address index'})
+        real = os.replace
+
+        def locked_index(src, dst):
+            if Path(src) == staged / index:
+                raise PermissionError('address index in use')
+            return real(src, dst)
+
+        with mock.patch.object(install.os, 'replace', locked_index):
+            lib, note = api.startup(self.settings)
+            self.assertEqual(lib, cur)
+            api.opened(self.settings, lib, note)
+        self.assertEqual((staged / index).read_bytes(), b'address index')
+        self.assertEqual((cur / model).read_bytes(), b'model')
+
+        lib, note = api.startup(self.settings)
+        self.assertEqual(lib, cur)
+        api.opened(self.settings, lib, note)
+        self.assertEqual((cur / index).read_bytes(), b'address index')
+        self.recovered(work)
+
+    def test_incomplete_rollback_is_kept_from_another_download(self):
+        """#354 review: after a rollback that could not move the address index back, starting another pack, a repair or a
+        cancel in Setup must not replace the kept stage before the next start recovers that index."""
+        model = 'models/model.gguf'
+        index = 'derived/geo/addresses/CA.sqlite'
+        cur, work, staged = self.interrupted_switch({model: b'model', index: b'address index'})
+        real = os.replace
+
+        def locked_index(src, dst):
+            if Path(src) == staged / index:
+                raise PermissionError('address index in use')
+            return real(src, dst)
+
+        with mock.patch.object(install.os, 'replace', locked_index):
+            lib, note = api.startup(self.settings)
+            api.opened(self.settings, lib, note)
+        pend = api._pending_file(self.settings)
+        kept = pend.read_bytes()
+
+        s = self.setup('manage', current=cur)
+        self.assertIsNone(s.cancel())        # no finished job is left to cancel
+        for start in (lambda: s.start('small'), lambda: s.start(repair=True)):
+            r = start()
+            if 'error' not in r:             # a download ran: let it finish, so the check below sees what it did
+                self.wait(s)
+            self.assertEqual(r.get('code'), 'busy', r)
+            self.assertIn('Restart Lastbook', r['error'])
+        self.assertEqual((staged / index).read_bytes(), b'address index')
+        self.assertEqual(pend.read_bytes(), kept)
+        self.assertEqual(self.files.log, [])
+
+        lib, note = api.startup(self.settings)      # the next start finishes the recovery
+        api.opened(self.settings, lib, note)
+        self.assertEqual((cur / index).read_bytes(), b'address index')
+        self.assertEqual((cur / model).read_bytes(), b'model')
+        self.recovered(work)
+
+    def test_incomplete_rollback_is_kept_when_another_library_is_chosen(self):
+        """#354 review: after a switch retried at a restart, a rollback that could not move the address index back keeps it in
+        the stage. Choosing another existing library must not drop the pending file and the stage before the next start."""
+        index = 'derived/geo/addresses/CA.sqlite'
+        cur, work, staged = self.interrupted_switch({index: b'address index'})
+        pend = api._pending_file(self.settings)
+        d = json.loads(pend.read_text())
+        d['attempts'] = 1
+        pend.write_text(json.dumps(d))
+        real = os.replace
+
+        def locked_index(src, dst):
+            if Path(src) == staged / index:
+                raise PermissionError('address index in use')
+            return real(src, dst)
+
+        with mock.patch.object(install.os, 'replace', locked_index):
+            lib, note = api.startup(self.settings)
+            api.opened(self.settings, lib, note)
+        kept = pend.read_bytes()
+
+        other = self.lib(self.parent / 'Other' / 'LastbookData', 'other')
+        s = self.setup('manage', current=cur)
+        r = s.use(str(other))
+        self.assertEqual(r.get('code'), 'busy', r)
+        self.assertIn('Restart Lastbook', r['error'])
+        self.assertEqual((staged / index).read_bytes(), b'address index')
+        self.assertEqual(pend.read_bytes(), kept)
+
+        lib, note = api.startup(self.settings)
+        api.opened(self.settings, lib, note)
+        self.assertEqual((cur / index).read_bytes(), b'address index')
+        self.recovered(work)
+
+    def test_recovery_preserves_both_files_on_a_name_conflict(self):
+        model = Path('models/model.gguf')
+        cur, _, staged = self.interrupted_switch({model: b'staged model'})
+        pending = json.loads(api._pending_file(self.settings).read_text())
+        existing = Path(pending['old']) / model
+        existing.parent.mkdir()
+        existing.write_bytes(b'previous model')
+
+        work = staged.parent.parent
+        lib, note = api.startup(self.settings)
+        self.assertEqual(lib, cur)
+        api.opened(self.settings, lib, note)
+        self.assertEqual((cur / model).read_bytes(), b'previous model')
+        self.assertFalse(api._pending_file(self.settings).exists())     # #354 review: the next start does not ask again
+        kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
+        self.assertEqual(len(kept), 1, list(work.rglob('*')))
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+        self.assertIn('same name', note['error'])
+        self.assertIn(str(kept[0]), note['error'])
+
+        lib, note = api.startup(self.settings)       # nothing is left to recover, and both copies stay
+        self.assertEqual(lib, None)
+        self.assertIsNone(note)
+        self.assertEqual((cur / model).read_bytes(), b'previous model')
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+
+    def test_name_conflict_message_names_the_kept_folder_when_the_unpack_cannot_move(self):
+        """#354 review: when the unpack folder itself cannot be set aside, only the person's files move to kept-<time>. The
+        message named <work>/unpack/LastbookData, which is gone by then."""
+        model = Path('models/model.gguf')
+        cur, _, staged = self.interrupted_switch({model: b'staged model'})
+        pending = json.loads(api._pending_file(self.settings).read_text())
+        existing = Path(pending['old']) / model
+        existing.parent.mkdir()
+        existing.write_bytes(b'previous model')
+
+        work = staged.parent.parent
+        lib, note = api.startup(self.settings)
+        with self.fail_replace(lambda a, b: a == work / 'unpack'):
+            api.opened(self.settings, lib, note)
+        self.assertFalse(staged.exists())
+        kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
+        self.assertEqual(len(kept), 1, list(work.rglob('*')))
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+        self.assertIn(f'not moved back and are in {kept[0] / "models"}.', note['error'])
+        self.assertNotIn(str(staged), note['error'])
+
+    def test_name_conflict_message_names_each_folder_where_it_is_when_one_cannot_move(self):
+        """#354 review: same-name files in the model and the address folder, and the address folder stays open while the
+        unpack is set aside. The message put both under kept-<time>; each folder is named where it is."""
+        model, index = Path('models/model.gguf'), Path('derived/geo/addresses/CA.sqlite')
+        cur, _, staged = self.interrupted_switch({model: b'staged model', index: b'staged index'})
+        old = Path(json.loads(api._pending_file(self.settings).read_text())['old'])
+        for rel, content in ((model, b'previous model'), (index, b'previous index')):
+            (old / rel).parent.mkdir(parents=True, exist_ok=True)
+            (old / rel).write_bytes(content)
+
+        work = staged.parent.parent
+        addresses = staged / 'derived' / 'geo' / 'addresses'
+        lib, note = api.startup(self.settings)
+        with self.fail_replace(lambda a, b: a in (work / 'unpack', addresses)):
+            api.opened(self.settings, lib, note)
+        kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
+        self.assertEqual(len(kept), 1, list(work.rglob('*')))
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+        self.assertEqual((staged / index).read_bytes(), b'staged index')
+        self.assertEqual((cur / model).read_bytes(), b'previous model')
+        self.assertEqual((cur / index).read_bytes(), b'previous index')
+        self.assertIn(f'not moved back and are in {addresses} and {kept[0] / "models"}.', note['error'])
+
     def test_new_library_that_does_not_open_is_rolled_back(self):
         cur = self.lib(self.parent / 'LastbookData', 'old')
         new = self.lib(self.parent / 'LastbookData.setup' / 'unpack' / 'LastbookData', 'new')
@@ -2907,6 +3118,20 @@ class PackCompare(unittest.TestCase):
         with self.assertRaises(OSError):
             install.read_pack_manifest(self.tmp / 'missing.tsv')
 
+    def test_a_library_manifest_must_list_the_catalog(self):
+        """#363 and #353 review: Copy and Repair share one check, so a list without the catalog's row is damaged for both."""
+        x, lib = sha(b'x'), self.tmp / 'lib'
+        lib.mkdir()
+        listing = lib / 'pack-manifest.tsv'
+        listing.write_text(self.HEADER + f'pack.json\t5\t{x}\nlibrary-data/catalog.json\t5\t{x}\n', encoding='utf-8')
+        self.assertEqual(install.read_library_manifest(lib), [('pack.json', 5, x), ('library-data/catalog.json', 5, x)])
+        listing.write_text(self.HEADER + f'pack.json\t5\t{x}\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            install.read_library_manifest(lib)
+        listing.unlink()
+        with self.assertRaises(OSError):
+            install.read_library_manifest(lib)
+
     def test_tool(self):
         """tools/compare_packs.py as a maintainer runs it, as its own process."""
         tool = ROOT / 'tools' / 'compare_packs.py'
@@ -3096,6 +3321,21 @@ class Manage(Base):
         self.assertFalse(api._pending_file(self.settings).exists())
         self.assertTrue((lib / 'models' / 'model.gguf').is_file())
 
+    def test_repair_restores_a_header_only_pack_manifest(self):
+        lib = self.installed_library()
+        listing = lib / 'pack-manifest.tsv'
+        original = listing.read_bytes()
+        listing.write_bytes(original.splitlines(keepends=True)[0])
+
+        s = self.setup('manage', current=lib)
+        s.start(repair=True)
+        j = self.wait(s)
+        self.assertEqual(j['state'], 'done', j)
+        self.assertEqual([n for n, _, _ in self.files.log], ['Lastbook-Small.zip'])
+        new, note = api.startup(self.settings)
+        self.assertIsNone(note.get('error'), note)
+        self.assertEqual((new / listing.name).read_bytes(), original)
+
     def test_repair_damaged_file_and_model(self):
         lib = self.installed_library()
         for path in (lib / 'library-data' / 'big.bin', lib / 'models' / 'model.gguf'):
@@ -3193,6 +3433,28 @@ class Manage(Base):
         d = self.tmp / 'drive'
         d.mkdir()
         return d
+
+    def test_copy_refuses_a_manifest_without_the_catalog(self):
+        lib = self.installed_library()
+        listing = lib / 'pack-manifest.tsv'
+        lines = listing.read_text(encoding='utf-8').splitlines()
+        catalog_prefix = install.CATALOG.as_posix() + '\t'
+        drive = self.drive()
+        cases = {
+            'header-only': lines[:1],
+            'missing-catalog': [line for line in lines if not line.startswith(catalog_prefix)],
+        }
+        for name, rows in cases.items():
+            with self.subTest(name=name):
+                listing.write_text('\n'.join(rows) + '\n', encoding='utf-8')
+                target = drive / name
+                target.mkdir()
+                s = self.setup('manage', current=lib)
+                result = s.start(copy_to=str(target))
+                if result.get('copy'):
+                    result = self.wait(s)
+                self.assertEqual(result.get('code'), 'unavailable', result)
+                self.assertEqual(list(target.iterdir()), [])
 
     def test_copy_to_a_drive_holds_the_library_and_nothing_personal(self):
         lib = self.installed_library()
@@ -4139,6 +4401,27 @@ class Maps(Base):
         self.assertTrue((new / 'library-data' / 'big.bin').is_file())
         self.assertEqual(install.map_name(new), 'CA')
         self.assertEqual((new / 'derived/geo/map.sqlite').read_bytes(), map_files['derived/geo/map.sqlite'])
+
+    def test_repair_restores_a_manifest_without_the_catalog_and_keeps_the_map_and_model(self):
+        """#353 and #363 review: a pack-manifest.tsv that lost the catalog's row is damaged for Repair as it is for Copy.
+        Repair fetches the pack again, puts its list back whole, and keeps the separately installed map and the model."""
+        lib, mf, map_files = self.library_with_state_map()
+        (lib / 'models').mkdir()
+        (lib / 'models' / 'model.gguf').write_bytes(self.model)
+        listing = lib / 'pack-manifest.tsv'
+        shipped = listing.read_bytes()
+        catalog_prefix = install.CATALOG.as_posix() + '\t'
+        listing.write_text(''.join(l for l in shipped.decode().splitlines(True) if not l.startswith(catalog_prefix)), encoding='utf-8')
+        s = self.setup('manage', current=lib, manifest=mf)
+        s.start(repair=True)
+        self.assertEqual(self.wait(s)['state'], 'done')
+        self.assertEqual([n for n, _, _ in self.files.log], ['Lastbook-Small.zip'])     # the model and the map were whole
+        new, _ = api.startup(self.settings)
+        self.assertEqual((new / 'pack-manifest.tsv').read_bytes(), shipped)
+        self.assertEqual(install.map_name(new), 'CA')
+        self.assertEqual((new / 'derived/geo/map.sqlite').read_bytes(), map_files['derived/geo/map.sqlite'])
+        self.assertEqual(sha((new / 'models' / 'model.gguf').read_bytes()), sha(self.model))
+        self.assertEqual(s._check_library({'state': '', 'bytes_done': 0}, new, Control()), [])
 
     def test_repair_fetches_a_missing_state_map_file(self):
         lib, mf, map_files = self.library_with_state_map()
