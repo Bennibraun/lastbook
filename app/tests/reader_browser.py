@@ -95,6 +95,7 @@ class SavedPage(ux_harness.LibraryTest):
         page = self.open('#/search?q=lifting', width=390, height=844)
         page.locator('main a[href^="#/read/saved"]').first.click()
         frame = page.frame_locator('#docbody iframe')
+        expect(frame.locator('h1')).to_have_text('Saved page a')   # the frame has its page before its link is followed
         for name in 'bc':
             frame.locator('a').click()
             expect(frame.locator('h1')).to_have_text('Saved page ' + name)
