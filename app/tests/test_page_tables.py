@@ -106,6 +106,19 @@ CRATES = '\n'.join([
     '    Third crate',
     '    packed',
     '                                      3 kg'])
+# The mirrored arrangement (review, invented): each label wholly below its amount, so the label nearest to "2 kg" is
+# the one that belongs to 1 kg.
+CRATES_BELOW = '\n'.join([
+    '    Crate                     Quantity',
+    '                                      1 kg',
+    '    First crate',
+    '    packed',
+    '                                      2 kg',
+    '    Second crate',
+    '    packed',
+    '                                      3 kg',
+    '    Third crate',
+    '    packed'])
 # Columns without a unit (a timetable), side-by-side prose columns, a list of numbers: no table to rebuild.
 NO_AMOUNTS = '\n'.join([
     '   Day        Morning        Evening',
@@ -187,11 +200,31 @@ class LabelsKeepTheirValues(unittest.TestCase):
                 self.assertEqual(lines[at + 1:at + 3], ['packed', amount], text)
         self.assertNotRegex(text, r'Second crate[^\n]*\| 1 kg|Third crate[^\n]*\| 2 kg')   # never one row off
 
+    def test_labels_below_their_amounts_not_paired_one_row_off(self):
+        """The mirrored arrangement: each label sits wholly below its amount, so the nearest label line is the one
+        that belongs to the row above. Such a table is either paired right or kept as printed, where each amount stays
+        directly over its own label."""
+        [t] = T.tables(CRATES_BELOW)
+        right = {'First crate packed': '1 kg', 'Second crate packed': '2 kg', 'Third crate packed': '3 kg'}
+        text = T.for_model(CRATES_BELOW)
+        if t['sure']:
+            self.assertEqual(rows(text), right, text)
+        else:
+            self.assertEqual(rows(text), {})
+            self.assertIn('Table as printed', text)
+            lines = [l.strip() for l in text.split('\n')]
+            for label, amount in (('First crate', '1 kg'), ('Second crate', '2 kg'), ('Third crate', '3 kg')):
+                at = lines.index(amount)
+                self.assertEqual(lines[at + 1:at + 3], [label, 'packed'], text)
+        self.assertNotRegex(text, r'First crate[^\n]*\| 2 kg|Second crate[^\n]*\| 3 kg')   # never one row off
+
     def test_table_laid_across_read_down_each_column(self):
         down = T._down(T._segments(ACROSS.split('\n')))
+        text = T.for_model(ACROSS)   # the model gets the read-down lines too, not only the helper that builds them
         for col, cells in ((1, '4 kg, 2 mg, 2 mL, 2 mL'), (3, '6 kg, 3 mg, 3 mL, 1 mL'), (4, '7 kg, 3.5 mg, 3.5 mL, 1 mL'),
                            (6, '9 kg, 4.5 mg, 4.5 mL, -')):
             self.assertIn(f'Column {col}: {cells}', down)
+            self.assertIn(f'Column {col}: {cells}', text)
 
 
 class PagesWithoutTablesUnchanged(unittest.TestCase):
@@ -216,9 +249,14 @@ class PagesWithoutTablesUnchanged(unittest.TestCase):
 
     def test_cap_on_a_table_page(self):
         """With a table the cap counts characters as the old squashed text did: the spaces kept in a printed table
-        count as one."""
-        page = 'word ' * 900 + '\n' + BLEACH_CENTRED
-        self.assertLessEqual(len(re.sub(r'[ \t]{2,}', ' ', T.page_text(page, 3200))), 3200)
+        count as one. The table comes first, so it is inside the cut: the page must keep it and still be filled to the
+        cap (a half-size cap, or a cut before the table, fails here)."""
+        page = BLEACH_CENTRED + '\n' + 'word ' * 900
+        text = T.page_text(page, 3200)
+        self.assertIn('Table (one row per line, columns split by |):', text)
+        self.assertIn('For a 200 liter barrel | 5 teaspoons', text)
+        self.assertGreaterEqual(len(text), 3100)
+        self.assertLessEqual(len(re.sub(r'[ \t]{2,}', ' ', text)), 3200)
         self.assertEqual(T.clip('a' + ' ' * 50 + 'b\n' + 'c' * 10, 4), 'a' + ' ' * 50 + 'b')
 
 
