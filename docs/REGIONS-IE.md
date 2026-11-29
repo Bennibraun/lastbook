@@ -226,9 +226,9 @@ attribution statements are not quoted here.
     rather than reading their pages. Code-Point Open holds 120 postcode areas and 1,749,385 postcodes, with no `bt` file
     and zero rows beginning `BT`; OS Open Names holds 3,050,396 records, every one carrying a country tag, of which
     exactly zero are Northern Ireland (England 2,551,418, Scotland 337,109, Wales 161,869). The OS Downloads catalogue
-    offers no Northern Ireland area for either. This says nothing about OS's other products, including the paid
-    Code-Point named below. Both of these are OGL v3 and may be redistributed with the attribution statements their
-    `Doc/licence.txt` files name (OS, Royal Mail and National Statistics). Receipt: #553.
+    offers no Northern Ireland area for either. This says nothing about OS's other products. Both of these two are
+    OGL v3, and the `Doc/licence.txt` inside each archive names the credits to carry (OS, Royal Mail and National
+    Statistics). Whether a particular published pack meets those terms is a separate check; receipt: #553.
   - ONS's postcode products say postcodes starting "BT" "need a separate licence for commercial use direct from Land and
     Property Services" (ONS licences page, opened).
 - **A candidate source for Northern Ireland's postcodes: the ONS Postcode Directory.** ONS publishes a UK-wide
