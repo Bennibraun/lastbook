@@ -20,6 +20,9 @@ source carries one of three marks:
 OpenDataNI's licence and dataset pages returned HTTP 500 or 403, and OSNI's map service did not resolve, so several
 Northern Ireland rows are "search only". They need a second look before anything is built on them.
 
+One of them has since had that second look: the Northern Ireland postcode question below was settled on 29 November 2026
+by downloading the data rather than reading about it, and is marked **opened and verified**.
+
 ## What a region is
 
 The proposal is **one region for the whole island**: the Republic of Ireland and Northern Ireland together.
@@ -195,8 +198,9 @@ attribution statements are not quoted here.
   street number and name a townland instead (general knowledge; needs a local reader's review). In towns the order is
   number, street, town, as in the US.
 - **Northern Ireland.** UK postcodes, all starting `BT` (general knowledge), with number-first street addresses.
-- **OpenStreetMap is the one open source.** It carries addresses as `addr:*` tags under the ODbL, the same licence as
-  the rest of the map; Nominatim, OSM's own geocoder, searches them. Counts for the extract (taginfo, opened):
+- **OpenStreetMap is the one open source of address points.** It carries addresses as `addr:*` tags under the ODbL, the
+  same licence as the rest of the map; Nominatim, OSM's own geocoder, searches them. Counts for the extract (taginfo,
+  opened):
 
   | Tag | Objects | Notes |
   |---|---|---|
@@ -217,10 +221,32 @@ attribution statements are not quoted here.
   - Overture has no Irish or UK addresses (opened, 41 countries listed).
   - The Eircode database is "available through a licence agreement" (eircode.ie, opened); no open licence was found.
   - OSNI's Pointer address database appears to be a paid, annually licensed product (search only).
-  - Ordnance Survey's Code-Point Open covers "all the current postcode units in Great Britain"; Northern Ireland
-    appears only in the paid Code-Point product (opened).
+  - Ordnance Survey's products cover Great Britain only, **verified by downloading them on 29 November 2026** rather
+    than reading their pages. Code-Point Open holds 120 postcode areas and 1,749,385 postcodes, with no `bt` file and
+    zero rows beginning `BT`; OS Open Names holds 3,050,396 records, every one carrying a country tag, of which exactly
+    zero are Northern Ireland (England 2,551,418, Scotland 337,109, Wales 161,869). The OS Downloads catalogue offers no
+    Northern Ireland area for either product. Both are OGL v3 and may be redistributed with the attribution statements
+    their `Doc/licence.txt` files name (OS, Royal Mail and National Statistics). Receipt: #553.
   - ONS's postcode products say postcodes starting "BT" "need a separate licence for commercial use direct from Land and
     Property Services" (ONS licences page, opened).
+- **A second open source for Northern Ireland's postcodes: the ONS Postcode Directory.** ONS publishes a UK-wide
+  postcode file, made with the Gridlink Consortium whose members include Land & Property Services (Northern Ireland),
+  and the Northern Ireland rows carry latitude and longitude directly. Read on 29 November 2026 for the November 2025
+  edition, the United Kingdom held 2,720,556 rows, of which **63,132 are Northern Ireland** (country code
+  `N92000002`, equal to the number of `BT` postcodes). A sample row is `BT1 1AA`, 54.602438, −5.922291. The file also
+  gives `dointr` and `doterm`, so current postcodes can be separated from terminated ones.
+
+  This changes the sentence above: OSM remains the one open source of **address points**, but it is not the only open
+  source of **postcodes** on the island. Two cautions before a build relies on it. First, the ONS site's blanket
+  statement is "All content is available under the Open Government Licence v3.0, except where otherwise stated", and
+  ONSPD carries Royal Mail postcode data as well as Land & Property Services data; the terms file inside a download was
+  not read here, because the hosted table has no such file. Second, the row above records ONS saying that `BT`
+  postcodes "need a separate licence for commercial use". A free library distributed at no charge is not that use, but
+  the two statements have to be reconciled in writing before a pack ships, not after.
+- **Where this meets the United Kingdom proposal.** [#103](https://github.com/Immortal-Protocols/lastbook/pull/103)
+  proposes Northern Ireland as a region of its own, `GB-NIR`, with Great Britain's regions; this proposal puts it
+  inside one island-wide region instead. The two are not reconciled, and the choice is the maintainers'. It also
+  decides whether a `GB-NIR` map set and an `IE` map set would overlap at the border.
 - **What the current code does with that** (read in this repository on 17 November 2026):
   - `tools/build_addresses.py` keeps only rows where `country = 'US'`, cuts the region to two letters
     (`state.upper()[:2]`), and keeps `left(postcode, 5)`, which would cut "A65 F4E2" to "A65 F" and "BT1 5GS" to "BT1 5".
