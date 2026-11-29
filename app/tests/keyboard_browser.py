@@ -167,6 +167,7 @@ class Keyboard(ux_harness.LibraryTest):
             page.evaluate(f"document.documentElement.classList.remove('plat-mac', 'plat-win'); document.documentElement.classList.add({look!r})")
             for scheme in ('light', 'dark'):
                 page.emulate_media(color_scheme=scheme)
+                expect(page.locator('html')).to_have_attribute('data-theme', scheme)   # the appearance setting follows the system a moment later
                 for name, selector in texts.items():
                     with self.subTest(look=look, scheme=scheme, text=name):
                         ink, bg = page.locator(selector).first.evaluate(DRAWN)
