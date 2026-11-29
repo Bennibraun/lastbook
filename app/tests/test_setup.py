@@ -2325,8 +2325,31 @@ class Switching(Base):
         kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
         self.assertEqual(len(kept), 1, list(work.rglob('*')))
         self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
-        self.assertIn(f'not moved back and are in {kept[0]}.', note['error'])
+        self.assertIn(f'not moved back and are in {kept[0] / "models"}.', note['error'])
         self.assertNotIn(str(staged), note['error'])
+
+    def test_name_conflict_message_names_each_folder_where_it_is_when_one_cannot_move(self):
+        """#354 review: same-name files in the model and the address folder, and the address folder stays open while the
+        unpack is set aside. The message put both under kept-<time>; each folder is named where it is."""
+        model, index = Path('models/model.gguf'), Path('derived/geo/addresses/CA.sqlite')
+        cur, _, staged = self.interrupted_switch({model: b'staged model', index: b'staged index'})
+        old = Path(json.loads(api._pending_file(self.settings).read_text())['old'])
+        for rel, content in ((model, b'previous model'), (index, b'previous index')):
+            (old / rel).parent.mkdir(parents=True, exist_ok=True)
+            (old / rel).write_bytes(content)
+
+        work = staged.parent.parent
+        addresses = staged / 'derived' / 'geo' / 'addresses'
+        lib, note = api.startup(self.settings)
+        with self.fail_replace(lambda a, b: a in (work / 'unpack', addresses)):
+            api.opened(self.settings, lib, note)
+        kept = [p for p in work.glob('kept-*/LastbookData') if (p / model).is_file()]
+        self.assertEqual(len(kept), 1, list(work.rglob('*')))
+        self.assertEqual((kept[0] / model).read_bytes(), b'staged model')
+        self.assertEqual((staged / index).read_bytes(), b'staged index')
+        self.assertEqual((cur / model).read_bytes(), b'previous model')
+        self.assertEqual((cur / index).read_bytes(), b'previous index')
+        self.assertIn(f'not moved back and are in {addresses} and {kept[0] / "models"}.', note['error'])
 
     def test_new_library_that_does_not_open_is_rolled_back(self):
         cur = self.lib(self.parent / 'LastbookData', 'old')

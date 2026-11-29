@@ -756,7 +756,10 @@ def _restore_library(pend, d, target, note):
     if conflicts:
         # The library already has a file of that name: both are kept. The staged copy stays in the unpack, which
         # api._keep_unpacked sets aside as kept-<time> (and names in this message), so the next start does not ask again.
-        note['error'] += f' Files with the same name as files in the library were not moved back and are in {staged}.'
+        # Named by folder (models, address indexes), so a folder set aside on its own can be renamed in the message alone.
+        folders = sorted({str(p.parent) for p in conflicts})
+        note['error'] += (' Files with the same name as files in the library were not moved back and are in '
+                          + ' and '.join(folders) + '.')
     if note.get('keep_work'):
         print('setup:', note['error'], flush=True)
 
