@@ -200,6 +200,37 @@ class VideoTranscripts(unittest.TestCase):
                         self.assertEqual(saved_pages.transcript_text(data.replace('\n', newline).encode('utf-8')),
                                          ' '.join(words))
 
+    def test_saved_transcript_keeps_repeated_words_after_a_cue_gap(self):
+        examples = (
+            ('Turn the knob left.', 'Now leave it there.', 'Read the next label.'),
+            ('Gire el mando a la izquierda.', 'Ahora déjelo ahí.', 'Lea la siguiente etiqueta.'),
+        )
+        for first, second, third in examples:
+            for newline in ('\n', '\r\n'):
+                for separator in ('.', ','):
+                    for later in ('00:30.000', '00:05.001', '01:00:30.000'):
+                        for before, after in ((first, first + ' ' + second), (first, first),
+                                              (first + '\n' + second, second + '\n' + third)):
+                            timing = '00:01.000 --> 00:05.000'.replace('.', separator)
+                            next_timing = (later + ' --> 01:00:35.000').replace('.', separator)
+                            data = ('WEBVTT\n\n' + timing + '\n' + before +
+                                    '\n\n' + next_timing + '\n' + after + '\n')
+                            data = data.replace('\n', newline).encode('utf-8')
+                            expected = ' '.join((before + ' ' + after).split())
+                            with self.subTest(first=first, newline=repr(newline), separator=separator,
+                                              later=later, before=before, after=after):
+                                self.assertEqual(saved_pages.transcript_text(data), expected)
+                                page = b'<head></head><video><track src="captions.vtt"></video>'
+                                rendered = saved_pages.rewrite(page, lambda src: data)
+                                self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
+                                self.assertEqual(rendered.count(b'class="lb-transcript"'), 1)
+
+    def test_saved_transcript_long_overlapping_cues_still_add_only_new_words(self):
+        first, second = 'Turn the knob left.', 'Now leave it there.'
+        data = ('WEBVTT\n\n00:01.000 --> 00:30.000\n' + first +
+                '\n\n00:26.000 --> 00:35.000\n' + first + ' ' + second).encode('utf-8')
+        self.assertEqual(saved_pages.transcript_text(data), first + ' ' + second)
+
     def test_saved_transcript_keeps_later_repeated_words(self):
         words = ('Read the first label.', 'Check the second label.', 'Read the first label.')
         data = 'WEBVTT\n\n' + '\n\n'.join(

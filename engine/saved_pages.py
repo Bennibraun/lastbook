@@ -332,12 +332,13 @@ def _drawers(data):
 
 
 _CUE_TIME = re.compile(r'(?:(\d+):)?(\d\d):(\d\d)[.,]\d+[ \t]+-->')
+_CUE_END = re.compile(r'[ \t]+((?:\d+:)?\d\d:\d\d[.,]\d+)(?:[ \t]|$)')
 _VTT_HEADER = re.compile(r'^WEBVTT(?:[ \t]|$)')
 _VTT_NOTE = re.compile(r'^NOTE(?:[ \t]|$)')
 
 
-def caption_blocks(vtt):
-    """Yield (start seconds, payload lines) from timed captions. Identifiers and metadata are not spoken text.
+def _caption_blocks(vtt):
+    """Yield (timing match, payload lines) from timed captions. Identifiers and metadata are not spoken text.
 
     An empty line ends a block; its timing line follows at most one identifier. Keep numbers inside the payload,
     including a line containing only digits. Comma timestamps remain accepted for existing subtitle files."""
@@ -354,14 +355,30 @@ def caption_blocks(vtt):
             timing = 1
             match = _CUE_TIME.match(block[1])
         if match:
-            hours, minutes, seconds = match.groups()
-            start = int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
-            yield start, block[timing + 1:]
+            yield match, block[timing + 1:]
+
+
+def caption_blocks(vtt):
+    """Yield (start seconds, payload lines), keeping the integer timestamps the readers use."""
+    for match, lines in _caption_blocks(vtt):
+        hours, minutes, seconds = match.groups()
+        yield int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds), lines
+
+
+def _caption_seconds(stamp):
+    return sum(float(part.replace(',', '.')) * 60 ** place for place, part in enumerate(reversed(stamp.split(':'))))
 
 
 def transcript_text(vtt):
     out, previous, last, last_line = [], '', '', ''
-    for _, lines in caption_blocks(vtt):
+    last_end = None
+    for timing, lines in _caption_blocks(vtt):
+        start = _caption_seconds(timing.group(0).split()[0])
+        end = _CUE_END.match(timing.string, timing.end())
+        # A gap means the words are spoken again, not carried over from a growing or sliding cue.
+        if last_end is None or start > last_end or not end:
+            previous = last = last_line = ''
+        last_end = _caption_seconds(end.group(1)) if end else None
         parts = []
         for line in lines:
             s = line.strip()
