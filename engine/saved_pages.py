@@ -375,8 +375,8 @@ def transcript_text(vtt):
     for timing, lines in _caption_blocks(vtt):
         start = _caption_seconds(timing.group(0).split()[0])
         end = _CUE_END.match(timing.string, timing.end())
-        # A gap means the words are spoken again, not carried over from a growing or sliding cue.
-        if last_end is None or start > last_end or not end:
+        # Keep timing gaps up to 50 ms continuous; longer pauses mean the words are spoken again.
+        if last_end is None or start > last_end + 0.05 or not end:
             previous = last = last_line = ''
         last_end = _caption_seconds(end.group(1)) if end else None
         parts = []

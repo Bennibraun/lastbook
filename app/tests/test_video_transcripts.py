@@ -208,7 +208,7 @@ class VideoTranscripts(unittest.TestCase):
         for first, second, third in examples:
             for newline in ('\n', '\r\n'):
                 for separator in ('.', ','):
-                    for later in ('00:30.000', '00:05.001', '01:00:30.000'):
+                    for later in ('00:30.000', '00:05.051', '01:00:30.000'):
                         for before, after in ((first, first + ' ' + second), (first, first),
                                               (first + '\n' + second, second + '\n' + third)):
                             timing = '00:01.000 --> 00:05.000'.replace('.', separator)
@@ -224,6 +224,33 @@ class VideoTranscripts(unittest.TestCase):
                                 rendered = saved_pages.rewrite(page, lambda src: data)
                                 self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
                                 self.assertEqual(rendered.count(b'class="lb-transcript"'), 1)
+
+    def test_saved_transcript_tiny_gaps_keep_growing_and_sliding_cues_continuous(self):
+        examples = (
+            ('Read the first label.', 'Check the blue stamp.', 'Read the last line.'),
+            ('Lea la primera etiqueta.', 'Compruebe el sello azul.', 'Lea la última línea.'),
+        )
+        for first, second, third in examples:
+            for newline in ('\n', '\r\n'):
+                for separator in ('.', ','):
+                    for prefix in ('00:', '01:00:'):
+                        for gap in (1, 10, 50):
+                            for before, after in ((first, first + '\n' + second),
+                                                  (first + '\n' + second, second + '\n' + third),
+                                                  (first, first)):
+                                timing = (prefix + '01.000 --> ' + prefix + '05.000').replace('.', separator)
+                                next_timing = (prefix + f'05.{gap:03} --> ' + prefix + '09.000').replace('.', separator)
+                                data = ('WEBVTT\n\n' + timing + '\n' + before +
+                                        '\n\n' + next_timing + '\n' + after + '\n')
+                                data = data.replace('\n', newline).encode('utf-8')
+                                expected = ' '.join(dict.fromkeys((before + '\n' + after).splitlines()))
+                                with self.subTest(first=first, newline=repr(newline), separator=separator,
+                                                  prefix=prefix, gap=gap, before=before, after=after):
+                                    self.assertEqual(saved_pages.transcript_text(data), expected)
+                                    page = b'<head></head><video><track src="captions.vtt"></video>'
+                                    rendered = saved_pages.rewrite(page, lambda src: data)
+                                    self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
+                                    self.assertEqual(rendered.count(b'class="lb-transcript"'), 1)
 
     def test_saved_transcript_long_overlapping_cues_still_add_only_new_words(self):
         first, second = 'Turn the knob left.', 'Now leave it there.'
