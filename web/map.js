@@ -178,13 +178,13 @@ const MapView = (() => {
     document.addEventListener('keydown', st.onKey);
     layerCount();
     const view = st;   // this view's own answer: a request of a view that has been left or reopened changes nothing
-    get('/api/map/info').then(r => r.json()).then(info => {
+    get('/api/map/info').then(r => { if (!r.ok) throw Error(r.status); return r.json() }).then(info => {   // a failed answer is no map's details
       if (st !== view) return;
       st.national = info.national; st.ver = info.version || ''; st.aerialDetail = info.aerial_detail; st.aerialRev = info.aerial_rev; st.terrainCircle = info.terrain_circle;
       describe(info); if (openWhole) fit(wholeMap(), 0.92, true); coverage(); draw();
       $('mdata').innerHTML = info.datasets.map(d => `<li class="row" style="display:block"><b>${escH(d.label)}</b><span class="muted">${escH(d.status)}</span>${d.bytes ? ` · ${(d.bytes / 1073741824).toFixed(1)} GB` : ''}</li>`).join('') +
         (st.have && !st.have.size ? '' : `<li class="row small muted" style="display:block">${st.have ? '' : 'Not drawn yet: forest types. '}Resource layers are records — fish, wells, mines and crops show where they were recorded or mapped, not proof of what is there now.</li>`);
-    }).catch(() => { if (st !== view) return; st.ver = ''; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) fit(US, 0.92, true); draw() });
+    }).catch(() => { if (st !== view) return; st.ver = ''; $('mdata').innerHTML = '<li class="muted">Map details unavailable.</li>'; if (openWhole && st) { st.guess = true; fit(US, 0.92, true); st.guess = { lat: st.lat, lon: st.lon, z: st.z } } draw() });   // guess: a stand-in for the whole map, not a place to come back to
     // When map data changes (national build, water import), quietly refresh visible tiles; old tiles stay up until new ones arrive.
     st.nationalTimer = setInterval(async () => {
       if (!st) return;
@@ -377,8 +377,10 @@ const MapView = (() => {
   }
   function settle(keepList) {
     if (!st) return;
-    draw(); coverage(); save('mapView', { lat: st.lat, lon: st.lon, z: st.z });
-    history.replaceState(null, '', `#/map?lat=${st.lat.toFixed(5)}&lon=${st.lon.toFixed(5)}&z=${st.z.toFixed(2)}&layers=${[...st.on].join(',')}`);  // a pin= marker belongs to the visit that linked it
+    const g = st.guess;   // remembered once the person has moved it away from a stand-in view
+    if (g && g !== true && (g.lat !== st.lat || g.lon !== st.lon || g.z !== st.z)) st.guess = null;
+    draw(); coverage(); if (!st.guess) save('mapView', { lat: st.lat, lon: st.lon, z: st.z });
+    if (!st.guess) history.replaceState(null, '', `#/map?lat=${st.lat.toFixed(5)}&lon=${st.lon.toFixed(5)}&z=${st.z.toFixed(2)}&layers=${[...st.on].join(',')}`);  // a pin= marker belongs to the visit that linked it
     if (!keepList) st.listAt = null;
     clearTimeout(st.nt); st.nt = setTimeout(() => { if (!st) return; if (!st.listAt) nearby(); loadPins() }, 200);
   }

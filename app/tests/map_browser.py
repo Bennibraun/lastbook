@@ -103,6 +103,23 @@ class Map(ux_harness.LibraryTest):
         self.assertTrue([u for u in asked if '/api/map/tile/' in u] and [u for u in asked if '/api/map/crops/' in u], asked)
         self.assertEqual([u for u in asked if '?v=n1' not in u], [])
 
+    def test_the_us_shown_while_map_details_fail_is_not_kept_as_the_place(self):
+        page = self.open()
+        answers = iter([dict(status=503, body='{}')])   # the first open: no map details; then Berlin's
+        page.route('**/api/map/info', lambda r: r.fulfill(content_type='application/json', **next(answers, dict(body=json.dumps(BERLIN)))))
+        page.route('**/api/map/tile/**', lambda r: r.fulfill(content_type='application/json', body='{"z":8,"layers":{}}'))
+        page.evaluate('location.hash = "#/map"')
+        expect(page.locator('#mdata')).to_contain_text('Map details unavailable')
+        page.wait_for_timeout(300)
+        self.assertEqual(page.evaluate('location.hash'), '#/map')   # the whole US stands in, and the address names no place to reload into
+        page.evaluate('location.hash = "#/guides"')
+        page.wait_for_selector('main h1')
+        page.evaluate('location.hash = "#/map"')
+        expect(page.locator('#mdata')).to_contain_text('Main roads')
+        page.wait_for_function('/[?&]lon=1[34]\\./.test(location.hash)')   # the whole of Berlin's map, as on a first visit
+        lat, lon, _ = view(page)
+        self.assertAlmostEqual(lat, 52.5, delta=0.3)
+
     def test_a_map_of_somewhere_else_says_it_has_nothing_in_the_us(self):
         page = self.base_only('#/map?lat=39.74&lon=-104.99&z=8', BERLIN)   # Denver, with Berlin's map active
         expect(page.locator('#mstatus')).to_contain_text(OUTSIDE)
