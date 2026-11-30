@@ -1808,6 +1808,8 @@ class WholeProcess(unittest.TestCase):
 
 def run_node(script, origin, key, poll):
     node = shutil.which('node') or '/Users/you/.local/bin/node'
+    if not os.path.exists(node):
+        raise unittest.SkipTest('needs Node')
     p = DATA / 'tmp-top-script.js'
     p.write_text(script)
     try:
