@@ -37,7 +37,8 @@ class TestList(unittest.TestCase):
     def test_the_pull_request_template_points_to_the_command_and_keeps_no_copy(self):
         template = (ROOT / '.github' / 'pull_request_template.md').read_text(encoding='utf-8')
         self.assertEqual(MODULE.findall(template), [], 'a second list drifts; point to CONTRIBUTING.md instead')
-        self.assertIn('CONTRIBUTING.md#test', template)
+        # absolute: GitHub copies the template into the pull request, where a relative link is a 404
+        self.assertIn('(https://github.com/Immortal-Protocols/lastbook/blob/main/CONTRIBUTING.md#test)', template)
 
 
 if __name__ == '__main__':
