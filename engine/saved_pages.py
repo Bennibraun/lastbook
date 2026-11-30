@@ -360,17 +360,28 @@ def caption_blocks(vtt):
 
 
 def transcript_text(vtt):
-    out, last = [], None
+    out, previous, last, last_line = [], '', '', ''
     for _, lines in caption_blocks(vtt):
+        parts = []
         for line in lines:
             s = line.strip()
             if not s:
                 continue
             end = s.rfind('>') + 1      # past the last '>' nothing can match, and a line of nothing but '<' would take quadratic time to find that out
             s = _TAG.sub('', s[:end]) + s[end:]
-            if s != last:
-                out.append(s)
-            last = s
+            if s and (not parts or s != parts[-1]):
+                parts.append(s)
+        full = text = ' '.join(parts)
+        # Growing cues repeat the previous cue; sliding captions repeat its new words or last line.
+        for repeat in (previous, last, last_line):
+            if repeat and text.startswith(repeat) and not text[len(repeat):len(repeat) + 1].strip():
+                text = text[len(repeat):].strip()
+                break
+        previous, last = full or previous, text or last
+        if parts:
+            last_line = parts[-1]
+        if text:
+            out.append(text)
     return ' '.join(out)
 
 

@@ -179,6 +179,34 @@ class VideoTranscripts(unittest.TestCase):
                             self.assertEqual(server.vtt_cues('captions.vtt'),
                                              [{'t': 1, 'text': ' '.join(words)}])
 
+    def test_saved_transcript_growing_cues_add_only_new_words(self):
+        examples = (
+            ('First read the label on the example container.',
+             'Then check the number written on the next label.',
+             'The last sentence belongs to this same example.'),
+            ('Primero lea la etiqueta del recipiente de ejemplo.',
+             'Después compruebe el número escrito en la otra etiqueta.',
+             'La última frase pertenece a este mismo ejemplo.'),
+        )
+        for words in examples:
+            for newline in ('\n', '\r\n'):
+                for payloads in ((words[:1], words[:2], words),
+                                 (words[:1], words[:2], words[:2], words),
+                                 (words[:1], words[:2], words[1:])):
+                    data = 'WEBVTT\n\n' + '\n\n'.join(
+                        f'00:{1 + i * 2:02}.000 --> 00:{3 + i * 2:02}.000\n' + '\n'.join(payload)
+                        for i, payload in enumerate(payloads))
+                    with self.subTest(language=words[0], newline=repr(newline), payloads=payloads):
+                        self.assertEqual(saved_pages.transcript_text(data.replace('\n', newline).encode('utf-8')),
+                                         ' '.join(words))
+
+    def test_saved_transcript_keeps_later_repeated_words(self):
+        words = ('Read the first label.', 'Check the second label.', 'Read the first label.')
+        data = 'WEBVTT\n\n' + '\n\n'.join(
+            f'00:{1 + i * 2:02}.000 --> 00:{3 + i * 2:02}.000\n' + text
+            for i, text in enumerate(words))
+        self.assertEqual(saved_pages.transcript_text(data.encode('utf-8')), ' '.join(words))
+
     def test_sliding_caption_lines_still_add_only_the_new_words_in_chat(self):
         words = ('First read the label on the example container.',
                  'Then check the number written on the next label.',
