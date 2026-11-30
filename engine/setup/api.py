@@ -992,11 +992,10 @@ class Setup:
         self.job['result'] = {'files': c.get('files'), 'bytes': c.get('bytes'), 'folder': str(dst), 'start_here': name}
 
     def _check_library(self, it, lib, control):
-        """Files of the open library that are missing or differ from its pack-manifest.tsv (path, bytes, sha256)."""
+        """Missing or changed files, or the pack manifest itself if it cannot be read or is invalid."""
         try:
-            rows = [l.split('\t') for l in (lib / 'pack-manifest.tsv').read_text(encoding='utf-8').splitlines()[1:] if l.strip()]
-            rows = [(r[0], int(r[1]), r[2]) for r in rows]
-        except (OSError, ValueError, IndexError):
+            rows = install.read_library_manifest(lib)
+        except (OSError, ValueError):
             return ['pack-manifest.tsv']
         if _separate_map(lib):        # a state map replaced the pack's own: _start_repair checks it against map-set.json instead
             rows = [r for r in rows if not install.map_member(r[0])]
