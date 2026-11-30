@@ -178,8 +178,12 @@ const MapView = (() => {
     document.addEventListener('keydown', st.onKey);
     layerCount();
     const view = st;   // this view's own answer: a request of a view that has been left or reopened changes nothing
+    // Tiles wait for the details to name the map, but not for long: if they stall, the map draws without the version,
+    // and asks again with it once the details come
+    setTimeout(() => { if (st === view && st.ver === undefined) { st.ver = ''; draw() } }, 2000);
     get('/api/map/info').then(r => { if (!r.ok) throw Error(r.status); return r.json() }).then(info => {   // a failed answer is no map's details
       if (st !== view) return;
+      if (st.ver === '' && info.version) renew(info.version);   // drawn while the details stalled: ask again by version
       st.national = info.national; st.ver = info.version || ''; st.aerialDetail = info.aerial_detail; st.aerialRev = info.aerial_rev; st.terrainCircle = info.terrain_circle;
       describe(info); if (openWhole) fit(wholeMap(), 0.92, true); coverage(); draw();
       $('mdata').innerHTML = info.datasets.map(d => `<li class="row" style="display:block"><b>${escH(d.label)}</b><span class="muted">${escH(d.status)}</span>${d.bytes ? ` · ${(d.bytes / 1073741824).toFixed(1)} GB` : ''}</li>`).join('') +
@@ -190,7 +194,7 @@ const MapView = (() => {
       if (!st) return;
       try { const info = await get('/api/map/info').then(r => r.json()); if (!st) return; st.national = info.national; coverage();
         if (info.aerial_rev !== st.aerialRev) { st.aerialRev = info.aerial_rev; st.aerialDetail = info.aerial_detail; for (const v of st.aerial?.values() || []) v.close?.(); st.aerial = new Map(); draw() }  // new sharp photos: new URLs
-        if ((info.version || '') !== st.ver) { st.ver = info.version || ''; st.gen++; st.pinBox = null; draw(); loadPins() } } catch { }
+        if ((info.version || '') !== st.ver) { renew(info.version || ''); st.pinBox = null; draw(); loadPins() } } catch { }
     }, 60000);
     if (!openWhole) { draw(); settle() }
   }
@@ -374,6 +378,12 @@ const MapView = (() => {
     const z = Math.min(Math.log2(w / 256 / dx), Math.log2(h / 256 / dy), 17);
     const cy = y2lat((lat2y(b[1], 0) + lat2y(b[3], 0)) / 2, 0);
     go(cy, (b[0] + b[2]) / 2, free ? Math.max(MINZ, z) : Math.min(17, Math.max(Math.floor(z * 2) / 2, st.z + 1.5)));
+  }
+  // New map data: street tiles are asked for again under the new version. Crop and relief tiles were fetched without one only
+  // while the details stalled: those caches start afresh then (answers for the old ones are dropped), and are kept otherwise.
+  function renew(ver) {
+    if (st.ver === '' && ver) { st.crops = null; st.dem = new Map(); st.demPending = new Set(); st.demNone = new Map() }
+    st.ver = ver; st.gen++;
   }
   function settle(keepList) {
     if (!st) return;
@@ -582,11 +592,11 @@ const MapView = (() => {
     if (t === null && z > TZN && Date.now() - (st.demNone.get(k) || 0) > 60000) { st.dem.delete(k); t = undefined }  // lidar may still be building
     if (t !== undefined) { if (t) { st.dem.delete(k); st.dem.set(k, t) } return t }  // keep recently used tiles last (eviction is oldest-first)
     if (st.ver !== undefined && !st.demPending.has(k) && st.demPending.size < 6) {
-      st.demPending.add(k); const state = st;
+      st.demPending.add(k); const state = st, cache = st.dem;   // an answer for a cache since replaced is dropped
       get(`/api/map/terrain/${k}.png${st.ver ? '?v=' + st.ver : ''}`).then(r => r.status === 200 ? r.blob() : null)
         .then(b => b && createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
         .then(img => {
-          if (st !== state) return; st.demPending.delete(k);
+          if (st !== state || st.dem !== cache) return; st.demPending.delete(k);
           if (!img) { st.dem.set(k, null); st.demNone.set(k, Date.now()); return }
           const c = document.createElement('canvas'); c.width = c.height = 256; const cx = c.getContext('2d', { willReadFrequently: true });
           cx.drawImage(img, 0, 0); const d = cx.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
@@ -594,7 +604,7 @@ const MapView = (() => {
           st.dem.set(k, { z, x, y, h, contours: {} });
           if (st.dem.size > 400) for (const old of [...st.dem.keys()].slice(0, 100)) st.dem.delete(old);
           draw();
-        }).catch(() => { if (st === state) { st.demPending.delete(k); st.dem.set(k, null); st.demNone.set(k, Date.now()) } });
+        }).catch(() => { if (st === state && st.dem === cache) { st.demPending.delete(k); st.dem.set(k, null); st.demNone.set(k, Date.now()) } });
     }
     return undefined;
   }
@@ -747,9 +757,9 @@ const MapView = (() => {
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const k = tileKey(tz, tx, ty); let t = st.crops.get(k);
       if (t === undefined && st.ver !== undefined) {
-        st.crops.set(k, null); const state = st;
+        st.crops.set(k, null); const state = st, cache = st.crops;
         get(`/api/map/crops/${k}.png${st.ver ? '?v=' + st.ver : ''}`).then(r => r.status === 200 ? r.blob() : null).then(b => b && createImageBitmap(b))
-          .then(img => { if (st === state && img) { st.crops.set(k, img); if (st.crops.size > 300) st.crops.delete(st.crops.keys().next().value); draw() } }).catch(() => { });
+          .then(img => { if (st === state && st.crops === cache && img) { st.crops.set(k, img); if (st.crops.size > 300) st.crops.delete(st.crops.keys().next().value); draw() } }).catch(() => { });
         continue;
       }
       if (t) g.drawImage(t, w / 2 + (tx - cx) * ts, h / 2 + (ty - cy) * ts, ts + 0.5, ts + 0.5);

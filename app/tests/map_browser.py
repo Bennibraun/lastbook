@@ -103,6 +103,30 @@ class Map(ux_harness.LibraryTest):
         self.assertTrue([u for u in asked if '/api/map/tile/' in u] and [u for u in asked if '/api/map/crops/' in u], asked)
         self.assertEqual([u for u in asked if '?v=n1' not in u], [])
 
+    def test_the_map_draws_when_its_details_stall_and_asks_again_by_version(self):
+        page = self.open()
+        events, terrain = [], []
+        page.on('request', lambda r: '/api/map/tile/' in r.url and events.append(r.url))
+        page.on('request', lambda r: '/api/map/terrain/' in r.url and terrain.append(r.url))
+        page.route('**/api/map/terrain/**', lambda r: r.fulfill(status=404))   # no relief here: a miss is cached
+        def stalled_info(route):   # longer than the map waits for its details
+            page.wait_for_timeout(4000)
+            events.append('details')
+            route.fulfill(content_type='application/json', body=json.dumps(BASE_ONLY))
+        page.route('**/api/map/info', stalled_info)
+        self.addCleanup(page.unroute_all, behavior='ignoreErrors')
+        page.route('**/api/map/tile/**', lambda r: r.fulfill(content_type='application/json', body='{"z":8,"layers":{}}'))
+        page.evaluate('location.hash = "#/map?lat=39.74&lon=-104.99&z=8"')
+        expect(page.locator('#mdata')).to_contain_text('Main roads', timeout=10000)
+        page.wait_for_timeout(500)
+        before, after = events[:events.index('details')], events[events.index('details') + 1:]
+        self.assertTrue(before, 'no tiles while the details stalled')
+        self.assertTrue(after and all('?v=n1' in u for u in after), after)
+        key = lambda u: u.split('/api/map/tile/')[1].split('?')[0]
+        self.assertTrue({key(u) for u in before} & {key(u) for u in after}, 'a tile drawn during the stall is asked for again by version')
+        self.assertTrue([u for u in terrain if '?v=' not in u], 'no relief asked for while the details stalled')
+        self.assertTrue([u for u in terrain if '?v=n1' in u], 'relief missed during the stall is not asked for again by version')
+
     def test_the_us_shown_while_map_details_fail_is_not_kept_as_the_place(self):
         page = self.open()
         answers = iter([dict(status=503, body='{}')])   # the first open: no map details; then Berlin's
