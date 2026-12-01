@@ -83,6 +83,23 @@ class Results(ux_harness.LibraryTest):
         expect(page.locator('#kinds a[aria-pressed]')).to_have_count(0)
 
 
+class Status(ux_harness.LibraryTest):
+    def test_a_search_that_fails_says_so_to_a_screen_reader(self):
+        page = self.open('#/search')
+        page.route('**/api/find?*', lambda r: r.fulfill(status=503, content_type='application/json', body='{"error": "busy"}'))
+        page.evaluate('location.hash = "#/search?q=fictional%20failure&kind=video"')
+        expect(page.locator('#sres')).to_contain_text('Search isn’t responding')
+        expect(page.locator('#sstat')).to_have_text('Search isn’t responding for “fictional failure”')
+
+    def test_results_from_another_part_are_still_announced_when_one_fails(self):
+        page = self.open('#/search')
+        page.route('**/api/find?*', lambda r: r.fulfill(status=503, body='{}') if 'kind=read' in r.request.url else r.continue_())
+        page.evaluate('location.hash = "#/search?q=boil%20water"')
+        expect(page.locator('#sres')).to_contain_text('Search isn’t responding')   # the manuals failed
+        expect(page.locator('#svid .vcard').first).to_be_visible(timeout=8000)   # the videos answered
+        expect(page.locator('#sstat')).to_have_text('Results for “boil water”')
+
+
 class Toolbar(ux_harness.LibraryTest):
     def test_typing_in_the_toolbar_survives_a_page_finishing(self):
         page = self.open('#/guides')

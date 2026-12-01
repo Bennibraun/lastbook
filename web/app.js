@@ -1292,13 +1292,14 @@ async function results(q, kind) {
   const g = kind === 'all' ? topicMatches(q) : [];
   out.innerHTML = `${g.length ? `<h2>Start with a guide</h2>${g.map(({ t, c }) => `<a class="ghit" href="#/t/${t.id}${c ? '/' + c.id : ''}" ${tcStyle(t.id)}><span class="ico">${ico(t.id)}</span><span><b>${esc(SHORT[t.id] || t.title)}${c ? ' — ' + esc(c.label) : ''}</b><small>Picked pages with exact page numbers and safety limits</small></span></a>`).join('')}` : ''}
     <div id="spass"></div><div id="svid"></div><div id="sres"></div><div id="szim"></div>`;
-  const said = any => { if (seq === searchSeq) $('#sstat').textContent = (any ? 'Results for “' : 'No results for “') + q + '”' };
+  const said = (any, broke) => { if (seq === searchSeq) $('#sstat').textContent = (any ? 'Results for “' : broke ? 'Search isn’t responding for “' : 'No results for “') + q + '”' };
   if (kind === 'wiki') return said(await zimResults(q, $('#szim'), 40));
   // Each part answers whether it found anything; "nothing matched" shows once, only when none did.
   const parts = kind === 'all' || kind === 'read' ? [passages(q, seq)] : [];
   // Each part shows as soon as it answers: the video search can take much longer than the rest.
   const find = k => api('/api/find?q=' + encodeURIComponent(q) + '&kind=' + k);
-  const failed = e => { if (seq === searchSeq) $('#sres').innerHTML = errorBox(e, 'Search isn’t responding.') + '<p class="small muted">The library may be busy rebuilding its index. Try again in a minute.</p>'; return true };
+  // null: this part failed. Its message stays, and no "nothing matched" replaces it
+  const failed = e => { if (seq === searchSeq) $('#sres').innerHTML = errorBox(e, 'Search isn’t responding.') + '<p class="small muted">The library may be busy rebuilding its index. Try again in a minute.</p>'; return null };
   $('#sres').innerHTML = '<p class="loading">Searching…</p>';   // until results come, or every part has answered
   if (kind === 'video') parts.push(find('video').then(d => {
     if (seq === searchSeq && d.results.length) $('#sres').innerHTML = `<div class="vgrid" style="margin-top:14px">${d.results.map(r => vcard(r)).join('')}</div>`;
@@ -1315,10 +1316,10 @@ async function results(q, kind) {
     if (seq === searchSeq && vids.length) { $('#svid').innerHTML = secHead('Videos', '', `<a href="#/search?q=${encodeURIComponent(q)}&kind=video">See all</a>`) + rail(vids.slice(0, 10).map(r => vcard(r)).join('')); translateRendered($('#svid')); wireRails($('#svid')) }
     return vids.length > 0;
   }).catch(() => false), zimResults(q, $('#szim'), 6, 'In the encyclopedias'));
-  const any = (await Promise.all(parts)).some(Boolean);
+  const answers = await Promise.all(parts), any = answers.includes(true), broke = answers.includes(null);
   if (seq !== searchSeq) return;
-  said(g.length || any);
-  if (!g.length && !any) { $('#sres').innerHTML = emptySearch(q); offerNote(q) }
+  said(g.length || any, broke);
+  if (!g.length && !any && !broke) { $('#sres').innerHTML = emptySearch(q); offerNote(q) }
   else $('.loading', $('#sres'))?.remove();
 }
 // Most relevant pages from the shared keyword + meaning-based retriever (the same one the assistant uses).
