@@ -199,7 +199,7 @@
   {
    "id": "bone",
    "label": "Broken bone, dislocation or sprain",
-   "hint": "Fall, twisted ankle, bruise, fractured or dislocated limb, looks bent or can't be moved, sling",
+   "hint": "Fall, twisted ankle, bruise, fractured or dislocated limb, looks bent or can't be moved, sling, splint, splints",
    "read": [
     {
      "doc": "med-443ae5cfaa6ecc68",

@@ -163,7 +163,7 @@
   {
    "id": "signal",
    "label": "Signal for help or rescue",
-   "hint": "Trapped, lost, need to be seen or heard",
+   "hint": "Trapped, lost, need to be seen or heard, whistle",
    "read": [
     {
      "doc": "d0fbb2e051cd46",
