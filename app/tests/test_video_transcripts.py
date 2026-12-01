@@ -252,6 +252,46 @@ class VideoTranscripts(unittest.TestCase):
                                     self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
                                     self.assertEqual(rendered.count(b'class="lb-transcript"'), 1)
 
+    def test_saved_transcript_50_ms_boundary_with_fractional_cue_ends(self):
+        first, second, third = 'Read the first label.', 'Check the blue stamp.', 'Read the last line.'
+        for newline in ('\n', '\r\n'):
+            for separator in ('.', ','):
+                for prefix in ('00:', '01:00:'):
+                    for gap, count in ((50, 1), (51, 2)):
+                        data = ('WEBVTT\n\n' + prefix + '01.000 --> ' + prefix + '02.001\n' +
+                                first + '\n' + second + '\n\n' + prefix + f'02.{1 + gap:03} --> ' +
+                                prefix + '04.000\n' + second + '\n' + third + '\n')
+                        data = '\n'.join(line.replace('.', separator) if '-->' in line else line
+                                         for line in data.split('\n')).replace('\n', newline).encode('utf-8')
+                        expected = ' '.join((first, second, third) if count == 1 else
+                                            (first, second, second, third))
+                        with self.subTest(newline=repr(newline), separator=separator, prefix=prefix, gap=gap):
+                            self.assertEqual(saved_pages.transcript_text(data), expected)
+                            page = b'<head></head><video><track src="captions.vtt"></video>'
+                            rendered = saved_pages.rewrite(page, lambda src: data)
+                            self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
+                            self.assertEqual(rendered.count(second.encode('utf-8')), count)
+
+    def test_saved_transcript_shorter_cues_keep_the_latest_active_end(self):
+        first, second, third = 'Read the first label.', 'Check the blue stamp.', 'Read the last line.'
+        for newline in ('\n', '\r\n'):
+            for separator in ('.', ','):
+                for later, count in (('00:03.000', 1), ('00:06.050', 1), ('00:06.051', 2), ('00:31.000', 2)):
+                    finish = '00:04.000' if later == '00:03.000' else '00:35.000'
+                    data = ('WEBVTT\n\n00:01.000 --> 00:06.000\n' + first +
+                            '\n\n00:01.500 --> 00:02.000\n' + first + '\n' + second +
+                            '\n\n' + later + ' --> ' + finish + '\n' + second + '\n' + third + '\n')
+                    data = '\n'.join(line.replace('.', separator) if '-->' in line else line
+                                     for line in data.split('\n')).replace('\n', newline).encode('utf-8')
+                    expected = ' '.join((first, second, third) if count == 1 else
+                                        (first, second, second, third))
+                    with self.subTest(newline=repr(newline), separator=separator, later=later):
+                        self.assertEqual(saved_pages.transcript_text(data), expected)
+                        page = b'<head></head><video><track src="captions.vtt"></video>'
+                        rendered = saved_pages.rewrite(page, lambda src: data)
+                        self.assertIn(b'<p>' + expected.encode('utf-8') + b'</p>', rendered)
+                        self.assertEqual(rendered.count(second.encode('utf-8')), count)
+
     def test_saved_transcript_long_overlapping_cues_still_add_only_new_words(self):
         first, second = 'Turn the knob left.', 'Now leave it there.'
         data = ('WEBVTT\n\n00:01.000 --> 00:30.000\n' + first +

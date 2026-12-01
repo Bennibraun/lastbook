@@ -365,20 +365,24 @@ def caption_blocks(vtt):
         yield int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds), lines
 
 
-def _caption_seconds(stamp):
-    return sum(float(part.replace(',', '.')) * 60 ** place for place, part in enumerate(reversed(stamp.split(':'))))
+def _caption_milliseconds(stamp):
+    whole, fraction = stamp.replace(',', '.').split('.')
+    seconds = sum(int(part) * 60 ** place for place, part in enumerate(reversed(whole.split(':'))))
+    return seconds * 1000 + int(fraction.ljust(3, '0')[:3])
 
 
 def transcript_text(vtt):
     out, previous, last, last_line = [], '', '', ''
     last_end = None
     for timing, lines in _caption_blocks(vtt):
-        start = _caption_seconds(timing.group(0).split()[0])
+        start = _caption_milliseconds(timing.group(0).split()[0])
         end = _CUE_END.match(timing.string, timing.end())
         # Keep timing gaps up to 50 ms continuous; longer pauses mean the words are spoken again.
-        if last_end is None or start > last_end + 0.05 or not end:
+        if last_end is None or start > last_end + 50 or not end:
             previous = last = last_line = ''
-        last_end = _caption_seconds(end.group(1)) if end else None
+            last_end = None
+        # A shorter overlapping cue does not end the still-active longer cue.
+        last_end = max(last_end or 0, _caption_milliseconds(end.group(1))) if end else None
         parts = []
         for line in lines:
             s = line.strip()
