@@ -386,7 +386,8 @@
     b.textContent = mapMissing() ? 'Choose your state to continue' : !c ? 'Download and install' : parts.length ? 'Get ' + parts.join(parts.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1') : 'Nothing to add';
     let key = mapMissing() ? 'setup.chooseRegionFirst' : !c ? 'setup.install' : parts.length ? null : 'setup.nothingToAdd';   // "Get …" names the parts, and stays English
     if (newPack && choice.pack === c.pack && !mapMissing()) { b.textContent = 'Download and install update'; key = 'setup.installUpdate' }
-    if (key) b.setAttribute('data-i18n', key); else b.removeAttribute('data-i18n');
+    if (key) b.setAttribute('data-i18n', key);
+    else { b.removeAttribute('data-i18n'); b.removeAttribute('lang'); b.removeAttribute('dir') }   // "Get …" is English again: no language left from an earlier label
     tr($('#sum')); tr(b);
     const ch = $('#chFolder'); if (ch) ch.onclick = pickFolder;
   }
