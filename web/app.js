@@ -331,7 +331,7 @@ async function route() {
   if (leaving) { try { leaving() } catch { } leaving = null }
   window.onresize = null; main.onkeydown = pageTop.onkeydown = null;
   try {
-    if (v !== 'map') MapView.stop();
+    MapView.stop();   // also map to map: the new map sets up its own keys, timers and full screen
     await topics().catch(() => { });
     if (stale(seq)) return;
     if (!v || v === 'guides') await home();
