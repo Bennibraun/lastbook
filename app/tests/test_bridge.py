@@ -1805,9 +1805,9 @@ class WholeProcess(unittest.TestCase):
 def run_node(script, origin, key, poll):
     node = shutil.which('node') or '/Users/you/.local/bin/node'
     p = DATA / 'tmp-top-script.js'
-    p.write_text(script)
+    p.write_text(script, encoding='utf-8')
     try:
-        r = subprocess.run([node, str(HERE / 'top_script_test.mjs'), str(p), origin, key, str(poll)], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([node, str(HERE / 'top_script_test.mjs'), str(p), origin, key, str(poll)], capture_output=True, text=True, encoding='utf-8', timeout=30)
     finally:
         os.unlink(p)
     if r.returncode:
