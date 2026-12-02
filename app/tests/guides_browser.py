@@ -2,6 +2,8 @@
 
     python3 -B app/tests/guides_browser.py [--chromium /path/to/chromium]
 """
+import json
+
 import ux_harness
 from playwright.sync_api import expect
 
@@ -104,6 +106,26 @@ class ComingBack(ux_harness.LibraryTest):
                 page.wait_for_selector('.limits details')
                 expect(more).to_have_attribute('open', '')
                 self.assertLessEqual(abs(page.evaluate(SETTLED) - y0), 2)
+
+
+class DamagedState(ux_harness.LibraryTest):
+    def test_the_app_opens_when_the_stored_open_sections_cannot_be_read(self):
+        # each: sg.opened as stored, with a saved place and a reload's history entry, so the page restores the sections it had open
+        for stored in ('{"#/t/hurt": [tr', '{"#/t/hurt": "open"}', 'null'):
+            with self.subTest(stored=stored):
+                context = self.browser.new_context(viewport={'width': 390, 'height': 844})
+                self.addCleanup(context.close)
+                context.add_init_script('(s => { if (!sessionStorage.getItem("ux.seeded")) { sessionStorage.setItem("ux.seeded", "1");'
+                                        ' sessionStorage.setItem("sg.opened", s); sessionStorage.setItem("sg.scroll", JSON.stringify({ "#/t/hurt": 300 }));'
+                                        ' history.replaceState({ lb: 0 }, "") } })'
+                                        f'({json.dumps(stored)})')
+                page = context.new_page()
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(self.origin + '/#/t/hurt')
+                expect(page.locator('main h1')).to_be_visible()
+                expect(page.locator('[data-choice="bleeding"]')).to_be_visible()
+                self.assertEqual(errors, [])
 
 
 class WhileLoading(ux_harness.LibraryTest):

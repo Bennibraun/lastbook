@@ -293,7 +293,9 @@ let current = null;
 window.addEventListener('scroll', () => { if (current && !$('#wframe')) scrolls[current] = scrollY }, { passive: true });   // an article scrolls in its frame, which keeps its own place (wiki)
 window.addEventListener('pagehide', () => { try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { } });
 // The sections (details) each page had open, in page order, so Back and a reload open them again before the place is restored
-const opened = JSON.parse(sessionStorage.getItem('sg.opened') || '{}');
+const opened = (() => {   // unreadable, or not a set of pages: start with none, as a first visit does
+  try { const o = JSON.parse(sessionStorage.getItem('sg.opened') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch { return {} }
+})();
 const keepOpened = () => { if (current) opened[current] = $$('details', main).map(d => d.open); try { sessionStorage.setItem('sg.opened', JSON.stringify(opened)) } catch { } };
 window.addEventListener('pagehide', keepOpened);
 function parse() {
@@ -364,7 +366,7 @@ async function route() {
     if (stale(seq)) return;   // a newer page has been opened meanwhile: it does the rest
   } catch (e) { if (stale(seq)) return; setTitle(''); document.body.className = 'v-error'; main.innerHTML = emptyState('warn', 'This page could not be opened', e.message || e) }   // v-error: not a reading page, so a phone keeps its tab bar
   for (const c of main.children) c.inert = false;   // a view that built nothing (it went on to another address) leaves the page as it was
-  if (y != null && opened[h]) $$('details', main).forEach((d, i) => { if (i in opened[h]) d.open = opened[h][i] });
+  if (y != null && Array.isArray(opened[h])) $$('details', main).forEach((d, i) => { if (typeof opened[h][i] === 'boolean') d.open = opened[h][i] });
   translateRendered(); wireRails(); dock(); barState();
   $('#topQ').value = '';
   const big = $('main h1'); if (big) h1seen.observe(big);
