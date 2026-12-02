@@ -254,16 +254,18 @@ function backButton(from, fallback) {
   return `<a class="back" href="${esc(href)}" data-back>${ico('back')}<span${key ? ` data-i18n="${key}"` : ''}>${esc(label)}</span></a>`;
 }
 // Links into readers carry where you came from; refresh it at click time (sections may have opened since render).
+// A link to another page of the same document (the pager) keeps it, as the arrow keys do.
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#/read/"],a[href^="#/watch/"],a[href^="#/wiki/"],a[href^="#/collection"],a[href^="#/ask?about"]');
   if (!a || a.hasAttribute('data-back')) return;
   const h = a.getAttribute('href'), i = h.indexOf('from=');
-  if (i > -1) a.setAttribute('href', h.slice(0, i) + 'from=' + encodeURIComponent(here()));
+  if (i > -1 && h.split('?')[0] !== here().split('?')[0]) a.setAttribute('href', h.slice(0, i) + 'from=' + encodeURIComponent(here()));
 }, true);
-// Prefer real history so scroll position and open sections come back exactly (not inside encyclopedia frames).
+// Prefer real history so scroll position and open sections come back exactly (not inside encyclopedia frames or saved pages,
+// whose own links are in the history too).
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-back]');
-  if (a && !location.hash.startsWith('#/wiki/') && navAt > 0 && navStack[navAt - 1] === a.getAttribute('href')) { e.preventDefault(); history.back() }
+  if (a && !location.hash.startsWith('#/wiki/') && !$('#docbody iframe') && navAt > 0 && navStack[navAt - 1] === a.getAttribute('href')) { e.preventDefault(); history.back() }
 });
 function errorBox(e, what) {
   return `<div class="err" role="alert"><b>${esc(what || 'Something went wrong.')}</b><br>${esc(e.message || e)}
@@ -289,7 +291,7 @@ const scrolls = JSON.parse(sessionStorage.getItem('sg.scroll') || '{}');
 try { history.scrollRestoration = 'manual' } catch { }   // the page restores its own place (restoreScroll), once it is built
 let current = null;
 window.addEventListener('scroll', () => { if (current && !$('#wframe')) scrolls[current] = scrollY }, { passive: true });   // an article scrolls in its frame, which keeps its own place (wiki)
-window.addEventListener('pagehide', () => sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)));
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { } });
 function parse() {
   const h = here().slice(1) || '/';
   const [path, qs] = h.split('?');
@@ -315,7 +317,7 @@ async function route() {
     _replace({ ...(history.state || {}), lb: navAt }, '');
   }
   navStack[navAt] = h; keepNav();
-  sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls));
+  try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { }
   current = h;
   const y = typeof at === 'number' ? scrolls[h] : null;   // read now: while the page is rebuilt it scrolls (shorter, then taller), and those scrolls are recorded too
   const v = parts[0] || 'videos';
@@ -1007,14 +1009,15 @@ async function reader(id, page, from, view) {
   const pg = $('#pg'); if (pg) pg.addEventListener('change', () => { const n = parseInt(pg.value, 10); if (n >= 1 && n <= total) location.hash = go(n) });
   const body = $('#docbody');
   if (view === 'page') {
-    const w = Math.min(1600, Math.round(Math.min(innerWidth, 1000) * Math.min(2, devicePixelRatio || 1)));
+    const w = Math.min(1600, Math.round(Math.min(innerWidth, 1000) * (devicePixelRatio || 1) * 1.42));   // w is the longer side of the page, and most pages stand upright (A4: 1.41 times as tall as wide)
     body.innerHTML = `<div class="pagewrap"><img class="pageimg" alt="Page ${page} of ${esc(d.title)}" src="${pageImg(id, page, w)}"></div>`;
     const img = $('img', body);
     img.addEventListener('error', () => { body.innerHTML = `<div class="notice">This page image couldn’t be made. <a href="${go(page, 'text')}">Show the text instead</a>.</div>` });
     if (page < total) { const n = new Image(); n.src = pageImg(id, page + 1, w) }
     let sx = null, sy = 0;
     const wrap = $('.pagewrap', body);
-    wrap.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY } }, { passive: true });
+    // one finger at normal size: a second finger is a pinch, and once zoomed in a drag moves around the page
+    wrap.addEventListener('touchstart', e => { sx = null; if (e.touches.length === 1 && !(visualViewport?.scale > 1.01)) { sx = e.touches[0].clientX; sy = e.touches[0].clientY } }, { passive: true });
     wrap.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0 && page < total) location.hash = go(page + 1); if (dx > 0 && page > 1) location.hash = go(page - 1) } }, { passive: true });
   } else if (view === 'pdf') {
     body.innerHTML = `<iframe class="frame" title="${esc(d.title)}" src="${fileUrl(d.path)}#page=${page}"></iframe><p class="small muted">If the PDF doesn’t show here (some phones can’t), use Page view or open the original file.</p>`;

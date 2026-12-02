@@ -732,7 +732,7 @@ a.card:active{opacity:.9}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}
 .legend li{display:flex;align-items:center;gap:5px}
 .legend i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font:700 9px/1 var(--font);font-style:normal;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
-@media print{.top,.tabbar,.side,.rbar{display:none}body{background:#fff;padding:0!important}body::before{display:none}}
+@media print{.top,.tabbar,.side,.rbar,.rtop,.rmodes,.about-src{display:none}body{background:#fff;padding:0!important}body::before{display:none}.pageimg{width:auto;max-width:100%;max-height:85vh;min-height:0;margin:0 auto;box-shadow:none}}   /* a page of a manual prints on one sheet */
 
 /* ---------- Ask (chat) ---------- */
 .banner.chatb{--tc:#5a46a8}
