@@ -80,7 +80,7 @@ button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .plat-mac :focus-visible{outline:auto 3px -webkit-focus-ring-color;outline-offset:1px}
 .plat-win :focus-visible{outline:2px solid var(--ink);outline-offset:1px;box-shadow:0 0 0 1px var(--bg);border-radius:var(--r-ctl)}
-[tabindex="-1"]:focus{outline:none!important;box-shadow:none!important}   /* the page title takes focus on each new page, for screen readers; it is not a control */
+[tabindex="-1"]:not(a):focus{outline:none!important;box-shadow:none!important}   /* the page title takes focus on each new page, for screen readers; it is not a control. Not links: the sidebar's rows are -1 while the arrow keys move among them */
 /* fields whose box already shows focus get no second ring inside it */
 .bigsearch input:focus-visible,.comp-row textarea:focus-visible,.map-search input:focus-visible,.top-search input:focus-visible{outline:none}
 .plat-win .bigsearch input:focus-visible,.plat-win .comp-row textarea:focus-visible,.plat-win .map-search input:focus-visible{box-shadow:none}
@@ -439,6 +439,7 @@ p{margin:.45em 0}
 .ghero .ico svg{width:34px;height:34px}
 .ghero h1{margin:0}
 .ghero .lead{margin-top:12px;font-size:16.5px}
+.ghero .crumbs{color:var(--ink2)}   /* the header's tint takes the lighter grey under 4.5:1 */
 @media (max-width:600px){.ghero .ico{width:48px;height:48px;border-radius:13px}.ghero .ico svg{width:28px;height:28px}.ghero .lead{font-size:15.5px}}
 .ask{font:800 13px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:24px 0 10px}
 .gcols{display:block;margin-top:18px}
@@ -481,7 +482,7 @@ p{margin:.45em 0}
 .limits h2 svg{width:22px;height:22px;flex:none}
 .limits ul{margin:0;padding-left:20px}
 .limits li{margin:8px 0;line-height:1.45;font-size:15.5px}
-.limits .lim-src{font-size:13.5px;color:var(--ink3)}
+.limits .lim-src{font-size:13.5px;color:var(--ink2)}
 .limits .lim-src a{color:inherit}
 .limits details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:750;font-size:15px;color:var(--stop)}
 .disagree{margin:16px 0;padding:14px 16px;border-radius:var(--r);background:var(--warn-bg);border:1px solid var(--warn-line);font-size:15.5px}
@@ -731,7 +732,7 @@ a.card:active{opacity:.9}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}
 .legend li{display:flex;align-items:center;gap:5px}
 .legend i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font:700 9px/1 var(--font);font-style:normal;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
-@media print{.top,.tabbar,.side,.rbar{display:none}body{background:#fff;padding:0!important}body::before{display:none}}
+@media print{.top,.tabbar,.side,.rbar,.rtop,.rmodes,.about-src{display:none}body{background:#fff;padding:0!important}body::before{display:none}.pageimg{width:auto;max-width:100%;max-height:85vh;min-height:0;margin:0 auto;box-shadow:none}}   /* a page of a manual prints on one sheet */
 
 /* ---------- Ask (chat) ---------- */
 .banner.chatb{--tc:#5a46a8}
