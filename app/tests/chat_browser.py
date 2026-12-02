@@ -13,6 +13,7 @@ import time
 import unittest
 from unittest import mock
 
+
 import ux_harness
 from playwright.sync_api import expect
 
@@ -188,6 +189,28 @@ class Chat(ux_harness.LibraryTest):
         page.click('#openSide')
         page.click('#closeSide')
         expect(page.locator('#openSide')).to_be_focused()
+
+    def assert_chat_open_to_typing(self, page):
+        expect(page.locator('#chatSide')).to_have_class('chat-side')
+        self.assertFalse(page.evaluate("document.querySelector('.chat-main').inert"))
+        expect(page.locator('#chatIn')).to_be_focused()
+        page.keyboard.type('boil water')
+        expect(page.locator('#chatIn')).to_have_value('boil water')
+
+    def test_new_chat_in_the_panel_closes_it_on_the_new_chat_screen(self):
+        page = self.open('#/ask', width=390, height=844, wait='#chatIn')
+        page.click('#openSide')
+        expect(page.locator('#chatSide')).to_have_class('chat-side open')
+        page.click('#newChat2')   # the address is #/ask already: the page is not opened again
+        self.assert_chat_open_to_typing(page)
+
+    def test_widening_the_window_closes_the_panel(self):
+        page = self.open('#/ask', width=390, height=844, wait='#chatIn')
+        page.click('#openSide')
+        expect(page.locator('#chatSide')).to_have_class('chat-side open')
+        page.set_viewport_size({'width': 1280, 'height': 844})   # the chats are a column beside the chat at this width
+        self.assert_chat_open_to_typing(page)
+        expect(page.locator('#chatSide')).to_be_visible()
 
 
 if __name__ == '__main__':

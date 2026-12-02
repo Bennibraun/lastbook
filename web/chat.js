@@ -103,7 +103,12 @@ const Chat = (() => {
       if (!e.target.checked) { try { localStorage.removeItem('sg.chats') } catch { } toast('Chats will be forgotten when you close this page') } else { persist(); toast('Chats will be kept on this device') }
     };
     $('#clearChats').onclick = () => { if (!confirm('Delete all chats on this device?')) return; Object.values(live).forEach(l => l.abort && l.abort()); chats = []; try { localStorage.removeItem('sg.chats') } catch { } location.hash = '#/ask' };
-    leaving = () => { document.removeEventListener('keydown', escStop) };
+    // A link in the chats list (New chat on the new-chat screen, the chat already open) may not change the page: close the list
+    $('#chatSide').addEventListener('click', e => { if (e.target.closest('a[href]') && $('#chatSide.open')) side(false, '#chatIn') });
+    // Widened past the chats column's breakpoint: the list is a column there, not a cover over the chat
+    const wide = matchMedia('(min-width: 1000px)'), widened = () => { if (wide.matches && $('#chatSide.open')) side(false, '#chatIn') };
+    wide.addEventListener('change', widened);
+    leaving = () => { document.removeEventListener('keydown', escStop); wide.removeEventListener('change', widened) };
     document.addEventListener('keydown', escStop);
     statusLine();
     const initial = q.get('q');
@@ -114,10 +119,10 @@ const Chat = (() => {
   }
   const escStop = e => { if (e.key !== 'Escape') return; if ($('#chatSide.open')) side(false); else if (busy()) stop() };
   // The chats list over the whole window (narrow windows): the chat behind it is out of reach until it closes.
-  function side(open) {
+  function side(open, to) {
     $('#chatSide').classList.toggle('open', open);
     $('.chat-main').inert = open;
-    $(open ? '#closeSide' : '#openSide').focus();
+    $(to || (open ? '#closeSide' : '#openSide')).focus();
   }
   function autosize() { const ta = $('#chatIn'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px' }
   const busy = () => cur && live[cur.id] && live[cur.id].running;
