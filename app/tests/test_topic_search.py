@@ -533,10 +533,25 @@ TOPS = sorted({*TOPS, *BULGING, *NOT_LANDSLIDE})
 # Two more searches that reached a guide and then did not say which choice, the same shape as the sanitation ones.
 # "whistle" is named twice by the signal choice's own readings ("Trapped after an earthquake: text, bang, whistle"
 # and the CERT one on signalling rescuers), and "splint" by "Make a splint and a sling" on the bone choice, whose
-# hint already says "sling". Hint words: ordinary nouns, so they rank without jumping the queue.
+# hint already says "sling".
+#
+# Phrases with an "unless" list, not hint words. A hint word cannot be switched off, and as hint words these two
+# took the mixed searches below away from the breathing choice: a person who names a splint AND cannot breathe
+# needs the breathing choice first, whatever else the search says. Naming any breathing word now switches these
+# phrases off entirely, and both searches return exactly what main returns.
 GUIDE_ONLY_FIXED = {
     'whistle': ['comms', 'signal'], 'blow a whistle': ['comms', 'signal'],
     'splint': ['hurt', 'bone'], 'splints': ['hurt', 'bone'], 'make a splint': ['hurt', 'bone'],
+    'splint for a broken arm': ['hurt', 'bone'],
+}
+# Breathing comes first whatever else the search names. These are the two the "unless" list exists for.
+BREATHING_STILL_FIRST = {
+    'splint and unable to breathe': ['hurt', 'breathing'],
+    'whistle and unable to breathe': ['hurt', 'breathing'],
+    'splint and not breathing': ['hurt', 'breathing'],
+    'whistle and not breathing': ['hurt', 'breathing'],
+    'trapped and not breathing': ['hurt', 'breathing'],
+    'unable to breathe': ['hurt', 'breathing'], 'not breathing': ['hurt', 'breathing'],
 }
 # "bandage" is NOT a hint word on any choice, and this is why. Four choices of the hurt guide have readings that
 # use it -- closing, bone, bleeding and burn -- so putting it on one takes the others' searches: with it on the
@@ -547,8 +562,9 @@ BANDAGE_STAYS_PUT = {
     'deep cut needs bandage': ['hurt', 'bleeding'], 'pressure bandage': ['health', 'chronic'],
     'wound dressing': ['hurt', 'bleeding'],
     'trapped': ['comms', 'signal'], 'sling': ['hurt', 'bone'], 'twisted ankle': ['hurt', 'bone'],
+    'signal for help': ['comms', 'signal'], 'lost in the woods': ['comms', 'signal'],
 }
-TOPS = sorted({*TOPS, *GUIDE_ONLY_FIXED, *BANDAGE_STAYS_PUT})
+TOPS = sorted({*TOPS, *GUIDE_ONLY_FIXED, *BREATHING_STILL_FIRST, *BANDAGE_STAYS_PUT})
 
 # A poisoning is usually told as drinking something, not swallowing it, and the question that follows is whether to
 # make the person vomit. The poison choice's own readings answer both ("Do not induce vomiting or give milk, water
@@ -907,7 +923,7 @@ class TopicSearch(unittest.TestCase):
     def test_the_whistle_and_the_splint_say_which_choice(self):
         for r in self.modes:
             top = dict(zip(TOPS, (ok(e) for e in r['tops'])))
-            for q, first in {**GUIDE_ONLY_FIXED, **BANDAGE_STAYS_PUT}.items():
+            for q, first in {**GUIDE_ONLY_FIXED, **BREATHING_STILL_FIRST, **BANDAGE_STAYS_PUT}.items():
                 with self.subTest(q=q, segmenter=r['segmenter']):
                     self.assertEqual(top[q][:1], [first])   # an empty result fails, not errors
 
