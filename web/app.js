@@ -292,6 +292,12 @@ try { history.scrollRestoration = 'manual' } catch { }   // the page restores it
 let current = null;
 window.addEventListener('scroll', () => { if (current && !$('#wframe')) scrolls[current] = scrollY }, { passive: true });   // an article scrolls in its frame, which keeps its own place (wiki)
 window.addEventListener('pagehide', () => { try { sessionStorage.setItem('sg.scroll', JSON.stringify(scrolls)) } catch { } });
+// The sections (details) each page had open, in page order, so Back and a reload open them again before the place is restored
+const opened = (() => {   // unreadable, or not a set of pages: start with none, as a first visit does
+  try { const o = JSON.parse(sessionStorage.getItem('sg.opened') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch { return {} }
+})();
+const keepOpened = () => { if (current) opened[current] = $$('details', main).map(d => d.open); try { sessionStorage.setItem('sg.opened', JSON.stringify(opened)) } catch { } };
+window.addEventListener('pagehide', keepOpened);
 function parse() {
   const h = here().slice(1) || '/';
   const [path, qs] = h.split('?');
@@ -308,6 +314,7 @@ async function route() {
   const h = here();
   const wf = $('#wframe'), wd = wf && wf.contentDocument;
   if (current) { if (!wf) scrolls[current] = scrollY; else if (wd && wd.readyState === 'complete') scrolls[current] = wf.contentWindow.scrollY }   // an article's place is its frame's
+  keepOpened();
   const at = history.state && history.state.lb;
   if (typeof at === 'number') { navAt = at; navEnd = Math.max(navEnd, at) }   // back, forward, or a reload
   else {
@@ -332,12 +339,13 @@ async function route() {
   $('#tbActs').replaceChildren(); $('#tbTitle').textContent = $('#tbSub').textContent = ''; $('#tbTitle').title = $('#tbSub').title = ''; searchLive = null; main.classList.remove('own-title');
   if (leaving) { try { leaving() } catch { } leaving = null }
   window.onresize = null; main.onkeydown = pageTop.onkeydown = null;
+  for (const c of main.children) c.inert = true;   // the page being left takes no taps while the next one loads (its content replaces this)
   try {
     MapView.stop();   // also map to map: the new map sets up its own keys, timers and full screen
     await topics().catch(() => { });
     if (stale(seq)) return;
     if (!v || v === 'guides') await home();
-    else if (v === 't') await topicPage(parts[1], parts[2]);
+    else if (v === 't') await topicPage(parts[1], parts[2], y);
     else if (v === 'ask') await Chat.page(main, parts.slice(1), q);
     else if (v === 'videos') await (parts[1] ? videoRow(parts[1], q) : videosHome());
     else if (v === 'watch') await watch(parts[1], q.get('t'), q.get('from'));
@@ -357,6 +365,8 @@ async function route() {
     else notFound();
     if (stale(seq)) return;   // a newer page has been opened meanwhile: it does the rest
   } catch (e) { if (stale(seq)) return; setTitle(''); document.body.className = 'v-error'; main.innerHTML = emptyState('warn', 'This page could not be opened', e.message || e) }   // v-error: not a reading page, so a phone keeps its tab bar
+  for (const c of main.children) c.inert = false;   // a view that built nothing (it went on to another address) leaves the page as it was
+  if (y != null && Array.isArray(opened[h])) $$('details', main).forEach((d, i) => { if (typeof opened[h][i] === 'boolean') d.open = opened[h][i] });
   translateRendered(); wireRails(); dock(); barState();
   const busy = document.activeElement === $('#topQ');   // the person is typing a search in the toolbar while this page came: leave it, and them, there
   if (!busy) $('#topQ').value = '';
@@ -543,7 +553,7 @@ function topicVideos(t) {
   const seen = new Set();
   return all.filter(i => i.src && i.src.kind === 'video' && !seen.has(i.src.id) && seen.add(i.src.id)).map(i => i.src);
 }
-async function topicPage(id, open) {
+async function topicPage(id, open, y) {
   const t = topicById(id);
   if (!t) return notFound();
   setTitle(t.title);
@@ -594,7 +604,7 @@ async function topicPage(id, open) {
     const p = store.get('progress', {}); p[cb.dataset.prog] = { ...(p[cb.dataset.prog] || {}), [cb.dataset.f]: cb.checked }; store.set('progress', p);
     cb.closest('.step').classList.toggle('done', !!p[cb.dataset.prog].practised);
   }));
-  if (open) { const c = $('#c-' + CSS.escape(open)); if (c) setTimeout(() => c.scrollIntoView({ block: 'start' }), 0) }
+  if (open && y == null) { const c = $('#c-' + CSS.escape(open)); if (c) setTimeout(() => c.scrollIntoView({ block: 'start' }), 0) }   // coming back, restoreScroll puts the page where it was
 }
 
 /* ------------------------------------------------------------- videos -- */
