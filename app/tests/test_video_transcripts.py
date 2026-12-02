@@ -1,5 +1,6 @@
 """Caption payloads reach the video reader, Chat retrieval and saved course pages intact, and video search finds
 videos when a broad word is on more manual pages than the search keeps."""
+import importlib.util
 import sqlite3
 import tempfile
 import unittest
@@ -10,6 +11,8 @@ import assistant
 import retrieval
 import server
 from engine import saved_pages
+
+needs_numpy = unittest.skipUnless(importlib.util.find_spec('numpy'), 'needs NumPy')
 
 
 class VideoTranscripts(unittest.TestCase):
@@ -315,6 +318,7 @@ class VideoTranscripts(unittest.TestCase):
         self.path.write_text(data, encoding='utf-8')
         self.assertEqual(retrieval.vtt_windows(self.path), [(1, ' '.join(words))])
 
+    @needs_numpy
     def test_growing_caption_cache_is_rebuilt_without_changing_the_track(self):
         words = ('Primero lea la etiqueta del recipiente de ejemplo.',
                  'Después compruebe el número escrito en la otra etiqueta.',
@@ -398,6 +402,7 @@ class VideoTranscripts(unittest.TestCase):
             with self.subTest(boundary=boundary, route='retrieval timestamp'):
                 self.assertEqual(retrieval.vtt_windows(self.path), [(20, ' '.join(expected.split()))])
 
+    @needs_numpy
     def test_cached_video_windows_are_refreshed_with_the_unchanged_track(self):
         expected = 'The first label says 112 12 is on the second label.'
         self.path.write_text('WEBVTT\n\n00:20.000 --> 00:25.000\n'
