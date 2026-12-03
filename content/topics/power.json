@@ -31,7 +31,13 @@
   "high-rise",
   "elevator",
   "stairs",
-  "building manager"
+  "building manager",
+  "laptop",
+  "computer",
+  "laptop battery",
+  "charge laptop",
+  "car outlet",
+  "inverter"
  ],
  "choices": [
   {
@@ -56,6 +62,37 @@
      "page": 1,
      "label": "Keeping food safe while the power is out",
      "note": "FDA fact sheet: thermometers, keeping doors closed, how long the fridge and freezer stay cold, and checking food once power returns. See also the Food section."
+    }
+   ]
+  },
+  {
+   "id": "computer",
+   "label": "Keep this computer running",
+   "hint": "Laptop battery running low, charging a laptop from a car, inverter or power outlet in a vehicle",
+   "read": [
+    {
+     "doc": "cecc1671ae4d02",
+     "page": 14,
+     "label": "Plan backup charging, such as a car charger",
+     "note": "FEMA's 2020 guide: keep battery-powered devices charged and have backup ways to charge them, such as a car charger."
+    },
+    {
+     "doc": "manual-d5e4c8ac90dbe6ac",
+     "page": 418,
+     "label": "A car's 12-volt outlet: what it can power",
+     "note": "Toyota Camry manual: the outlet is for devices under 120 W, works with the key in ACC or ON, and drains the car battery if used long with the engine off."
+    },
+    {
+     "doc": "manual-e5b07bd7ec2abccd",
+     "page": 105,
+     "label": "Household-style outlet in some vehicles",
+     "note": "Chevrolet Silverado manual: some vehicles have a 120-volt outlet for up to 400 W that works with the ignition on. Check your own vehicle's manual."
+    },
+    {
+     "doc": "1fa960bf955dd5cb",
+     "page": 33,
+     "label": "Why a cigarette-lighter plug can't run a big inverter",
+     "note": "Victron's Wiring Unlimited: car plugs carry no more than 10 A and the car's fuse may be lower, so they are unsuitable for an inverter."
     }
    ]
   },
@@ -298,6 +335,11 @@
    "text": "It is advisable to have a skilled technician install a stand-alone solar system; reversed polarity can damage components.",
    "doc": "89c91ae1008675d0",
    "page": 18
+  },
+  {
+   "text": "If a car is running in a garage or other closed space, stop the engine; exhaust carbon monoxide has no colour or smell. Don't leave the engine running where snow is piling up around the car.",
+   "doc": "manual-d5e4c8ac90dbe6ac",
+   "page": 54
   }
  ],
  "prepare": [

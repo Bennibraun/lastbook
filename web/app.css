@@ -370,6 +370,11 @@ p{margin:.45em 0}
 .banner .go svg{width:20px;height:20px}
 .banner.prep{--tc:#a06d14}
 .banner.map{--tc:#1b7a8f}
+.banner.battery{--tc:#c77700;margin:0 0 16px}
+.banner.battery.low{background:var(--warn-bg);border-color:var(--warn-line)}
+.banner.battery.low b{color:var(--warn)}
+.battery-ai{margin:-6px 0 16px;font-size:15.5px;color:var(--ink2)}
+.battery-ai .btn{margin-left:6px}
 /* dark mode: the guide colours are dark inks, so their icons are lifted toward white to stay clear on a dark tile */
 [data-theme="dark"] .need .ico,[data-theme="dark"] .banner .ico,[data-theme="dark"] .starter .ico{background:color-mix(in srgb,var(--tc) 32%,var(--paper));color:color-mix(in oklab,var(--tc) 38%,#fff)}
 [data-theme="dark"] .skill .ico,[data-theme="dark"] .ghit .ico,[data-theme="dark"] details.more>summary .prep-ico{color:color-mix(in oklab,var(--tc) 38%,#fff)}

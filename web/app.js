@@ -515,6 +515,7 @@ async function home() {
   const pins = (await libInfo()).pins !== false;
   if (stale(me)) return;
   main.innerHTML = `
+  <div id="homePower"></div>
   <section class="hero">
     <h1>What do you need?</h1>
     <p class="lead">Pick what’s happening, search in your own words, or ask the library a question.</p>
@@ -530,6 +531,7 @@ async function home() {
   ${secHead('Learn a skill', 'Step-by-step routes for the weeks and months ahead', '<a href="#/library">All skills</a>')}
   ${rail(learnTopics().map(t => `<a class="skill" href="#/t/${t.id}" ${tcStyle(t.id)}><span class="ico">${ico(t.id)}</span><b>${esc(SHORT[t.id] || t.title)}</b><small>${esc(t.short || '')}</small><span class="steps">${(t.route || []).length} steps</span></a>`).join(''), 'skills')}
   <a class="banner prep" href="#/prepare"><span class="ico">${ico('prep')}</span><span><b>Get ready before it happens</b><small>Store water and food, plan for outages, pack kits</small></span><span class="go">${ico('right')}</span></a>`;
+  powerBanner(me);
   $('#bigQF').addEventListener('submit', e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent($('#bigQ').value.trim()) });
   const ex = $('.examples', main), exEnd = () => { ex.classList.toggle('at-end', ex.scrollLeft + ex.clientWidth >= ex.scrollWidth - 4); ex.classList.toggle('at-start', ex.scrollLeft < 4) };
   ex.addEventListener('scroll', exEnd, { passive: true }); exEnd(); window.onresize = exEnd;
@@ -538,6 +540,29 @@ async function home() {
     const g = rows.find(r => r.id === 'guides');
     if (g && $('#homeVideos')) { $('#homeVideos').innerHTML = secHead('Watch how it’s done', 'Videos picked for the guides', '<a href="#/videos">All videos</a>') + rail(g.items.slice(0, 14).map(v => vcard(v, { style: tcStyle(v.guide) })).join('')); translateRendered($('#homeVideos')); wireRails($('#homeVideos')) }
   } catch { }
+}
+/* On battery, the clock is running: the home page says how much is left and links to "Keep this computer running" in the
+   power guide. /api/battery answers this computer only (a phone the library is shared with gets 403) and only on Linux
+   and Mac, so anything but a reading of a battery in use shows nothing. Read again every minute while home is open. */
+let powerTimer = 0;
+async function powerBanner(me) {
+  clearTimeout(powerTimer);
+  const box = $('#homePower'); if (!box || stale(me)) return;
+  let b = null, ai = null;
+  try { const r = await fetch('/api/battery'); if (r.ok) b = (await r.json()).battery } catch { }
+  if (b && b.on_battery) try { ai = (await fetch('/api/assistant/status').then(r => r.json())).local } catch { }
+  if (stale(me) || !$('#homePower')) return;
+  if (!b || !b.on_battery) box.innerHTML = '';
+  else {
+    const pct = typeof b.percent === 'number' ? b.percent : null, low = pct != null && pct <= 30;
+    const s = b.seconds_left, left = s ? (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`) : '';
+    const head = pct != null ? `On battery: ${pct}% left` : 'Running on battery';
+    box.innerHTML = `<a class="banner battery${low ? ' low' : ''}" href="#/t/power/computer"><span class="ico">${ico('power')}</span><span><b>${head}${left ? ` (about ${left})` : ''}</b><small>${low ? 'Charge soon. ' : ''}See how to keep this computer running: charging from a car, what an outlet can power, and safety.</small></span><span class="go">${ico('right')}</span></a>
+      ${ai && ai.state === 'ready' ? `<p class="battery-ai">The local AI is running and uses the most power. <button class="btn plain" id="aiStop">Stop it to save battery</button></p>` : ''}`;
+    const stop = $('#aiStop');
+    if (stop) stop.onclick = async () => { stop.disabled = true; await localAI('stop'); powerBanner(me) };
+  }
+  powerTimer = setTimeout(() => powerBanner(me), 60000);
 }
 async function continueItems() {
   const out = [], rec = await recents();
